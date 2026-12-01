@@ -340,7 +340,7 @@ class KeywordController extends Controller
                 'search_engine' => $k->search_engine,
                 'sentiment' => $kwLiveMentions > 0 ? ($k->sentiment ?: '+90') : 'N/A',
                 'citations_count' => $k->citations_count,
-                'monthly_searches' => $k->monthly_searches ?: 100,
+                'monthly_searches' => $k->monthly_searches,
                 'share_of_voice' => $calculatedSov,
                 'average_position' => $calculatedPos,
                 'is_crawling' => $isCrawling || $hasPendingPrompts,
@@ -510,15 +510,23 @@ class KeywordController extends Controller
             ->orWhereRaw('LOWER(company) = ?', [strtolower($companyKey)])
             ->first();
 
+        $cleanKwLower = mb_strtolower($keyword);
+        if ($request->has('volume') && is_numeric($request->input('volume'))) {
+            $resolvedVolume = (int) $request->input('volume');
+        } else {
+            $volMap = \App\Services\DataForSeoService::fetchSearchVolumes([$cleanKwLower], $project?->id);
+            $resolvedVolume = array_key_exists($cleanKwLower, $volMap) ? (int) $volMap[$cleanKwLower] : null;
+        }
+
         $kw = Keyword::create([
             'project_id' => $project ? $project->id : null,
             'company_key' => $companyKey,
-            'keyword' => strtolower($keyword),
+            'keyword' => $cleanKwLower,
             'rank' => null,
             'search_engine' => 'ChatGPT',
             'sentiment' => 'N/A',
             'citations_count' => 0,
-            'monthly_searches' => (int) $volume,
+            'monthly_searches' => $resolvedVolume,
             'competitors_json' => null,
             'brands_mentioned' => [$companyKey],
         ]);

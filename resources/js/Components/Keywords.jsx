@@ -1,10 +1,79 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import PromptReport from './PromptReport';
 import {
   ChevronRight, ChevronDown, ChevronUp, Plus, Search, Trash2, Archive, RotateCcw,
   Sparkles, Play, Edit2, X, AlertTriangle, Loader2,
-  ArrowLeft, ArrowRight, Download, Share2, RotateCw, RefreshCw, FileText, History, Check, BookOpen
+  ArrowLeft, ArrowRight, Download, Share2, RotateCw, RefreshCw, FileText, History, Check, BookOpen, HelpCircle
 } from 'lucide-react';
+
+const TermTooltip = ({ label, title, text }) => {
+  const [coords, setCoords] = useState(null);
+
+  const handleEnter = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const tooltipWidth = 260;
+    const preferBelow = rect.top < 120;
+    const left = Math.max(12, Math.min(window.innerWidth - tooltipWidth - 12, rect.left + rect.width / 2 - tooltipWidth / 2));
+    const top = preferBelow ? rect.bottom + 8 : rect.top - 8;
+    setCoords({ left, top, preferBelow, width: tooltipWidth });
+  };
+
+  return (
+    <span
+      onMouseEnter={handleEnter}
+      onMouseLeave={() => setCoords(null)}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '5px',
+        cursor: 'help'
+      }}
+    >
+      <span>{label}</span>
+      <HelpCircle
+        size={13}
+        style={{
+          color: coords ? '#440099' : '#94a3b8',
+          flexShrink: 0,
+          transition: 'color 0.12s ease'
+        }}
+      />
+      {coords && typeof document !== 'undefined' && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            left: `${coords.left}px`,
+            top: `${coords.top}px`,
+            transform: coords.preferBelow ? 'none' : 'translateY(-100%)',
+            width: `${coords.width}px`,
+            backgroundColor: '#14002d',
+            color: '#ffffff',
+            padding: '10px 12px',
+            borderRadius: '8px',
+            boxShadow: '0 10px 25px rgba(20, 0, 45, 0.25)',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            zIndex: 99999,
+            pointerEvents: 'none',
+            textTransform: 'none',
+            letterSpacing: 'normal',
+            fontWeight: 400,
+            lineHeight: 1.45,
+            fontSize: '12px'
+          }}
+        >
+          <div style={{ fontWeight: 700, fontSize: '12px', color: '#47ca9b', marginBottom: '3px' }}>
+            {title || label}
+          </div>
+          <div style={{ color: '#f1f5f9' }}>
+            {text}
+          </div>
+        </div>,
+        document.body
+      )}
+    </span>
+  );
+};
 
 const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size = 20, style = {} }) => {
   const [error, setError] = useState(false);
@@ -624,7 +693,14 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
     rank: k.rank_google || k.rank || '-',
     sov: k.share_of_voice ?? (k.competitors && k.competitors[0] ? k.competitors[0].sov : 0),
     position: k.average_position || (k.competitors && k.competitors[0] ? k.competitors[0].position : '-'),
-    volume: k.search_volume || k.monthly_searches || '-',
+    volume: (() => {
+      const rawVol = k.search_volume !== undefined && k.search_volume !== null ? k.search_volume : k.monthly_searches;
+      if (rawVol === null || rawVol === undefined || rawVol === '') return '—';
+      const numVol = Number(rawVol);
+      if (Number.isNaN(numVol)) return String(rawVol);
+      if (numVol === 0) return '< 10';
+      return numVol.toLocaleString('nl-NL');
+    })(),
     is_crawling: !!k.is_crawling,
     is_archived: Boolean(k.is_archived),
     brands: k.brands_mentioned ? String(k.brands_mentioned).split(',').map(b => b.trim()).filter(Boolean) : [],
@@ -3784,11 +3860,21 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: '#f9fafb' }}>
-                        <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>Rank</th>
-                        <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>Brand</th>
-                        <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>Share of Voice</th>
-                        <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>Position</th>
-                        <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>Citations</th>
+                        <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>
+                          <TermTooltip label="Rank" title="Rank (Concurrentieranglijst)" text="Plek van het merk ten opzichte van alle concurrenten voor deze zoekterm, gesorteerd op Share of Voice (#1 = het vaakst genoemd)." />
+                        </th>
+                        <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>
+                          <TermTooltip label="Brand" title="Merk / Bedrijf" text="Gevonden bedrijf of concurrent met het bijbehorende domein." />
+                        </th>
+                        <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>
+                          <TermTooltip label="Share of Voice" title="Share of Voice (%)" text="Aandeel van de gemeten AI-antwoorden en zoekresultaten waarin dit merk voorkomt." />
+                        </th>
+                        <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>
+                          <TermTooltip label="Position" title="AI Positie (Position)" text="Gemiddelde plek bínnen het AI-antwoord op de momenten dat dit merk genoemd wordt (1.0 = altijd als eerste aanbevolen)." />
+                        </th>
+                        <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>
+                          <TermTooltip label="Citations" title="Bronvermeldingen (Citations)" text="Door AI geraadpleegde webpagina's en bronlinks van dit domein." />
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -4953,21 +5039,29 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
             gap: '12px'
           }}>
             <div style={{ padding: '14px 18px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>Totaal prompts</div>
+              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>
+                <TermTooltip label="Totaal prompts" text="Totaal aantal actieve AI-zoekvragen die voor dit project worden gemonitord in de 6 AI-zoekmachines." />
+              </div>
               <div style={{ fontSize: '22px', fontWeight: 700, color: '#0f172a', marginTop: '3px' }}>{allPromptsList.length}</div>
             </div>
             <div style={{ padding: '14px 18px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>Vermeld in AI</div>
+              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>
+                <TermTooltip label="Vermeld in AI" text="Aantal prompts waarbij uw merk of website door minimaal één AI-zoekmachine in het antwoord wordt genoemd." />
+              </div>
               <div style={{ fontSize: '22px', fontWeight: 700, color: '#047857', marginTop: '3px' }}>
                 {allPromptsList.filter(p => p.status === 'Cited' || p.mentioned).length}
               </div>
             </div>
             <div style={{ padding: '14px 18px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>Losse prompts</div>
+              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>
+                <TermTooltip label="Losse prompts" text="Zelfstandige AI-zoekvragen die direct op het project draaien zonder koppeling aan een los zoekwoord." />
+              </div>
               <div style={{ fontSize: '22px', fontWeight: 700, color: '#0f172a', marginTop: '3px' }}>{standalonePrompts.length}</div>
             </div>
             <div style={{ padding: '14px 18px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>Actieve zoektermen</div>
+              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>
+                <TermTooltip label="Actieve zoektermen" text="Aantal actieve Google-zoektermen waarop zoekvolume en concurrentierankings worden bijgehouden." />
+              </div>
               <div style={{ fontSize: '22px', fontWeight: 700, color: '#0f172a', marginTop: '3px' }}>{activeKeywords.length}</div>
             </div>
           </div>
@@ -5092,12 +5186,24 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                       />
                     </th>
                   )}
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="Het zoekwoord waarop de AI-zoekmachines worden gescand">Keyword</th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="Uw plek op de merkranglijst ten opzichte van concurrenten (op basis van Share of Voice)">Rank</th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="Percentage van de gemeten AI-antwoorden waarin dit merk wordt genoemd">Share of Voice</th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="Gemiddelde plek binnen het AI-antwoord op de momenten dat uw merk wordt genoemd (1.0 = altijd als eerste genoemd)">Position</th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="Schatting van het aantal maandelijkse zoekopdrachten in Google Nederland">Search Volume</th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="De meest genoemde merken in de AI-zoekresultaten voor dit zoekwoord">Top Brands</th>
+                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
+                    <TermTooltip label="Keyword" title="Zoekterm (Keyword)" text="Het zoekwoord waarop bijbehorende AI-prompts, zoekvolume en concurrenten worden vergeleken." />
+                  </th>
+                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
+                    <TermTooltip label="Rank" title="Rank (Concurrentieranglijst)" text="Uw plek op de merkranglijst t.o.v. alle concurrenten voor deze zoekterm, gesorteerd op Share of Voice (#1 = het vaakst genoemd door AI)." />
+                  </th>
+                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
+                    <TermTooltip label="Share of Voice" title="Share of Voice (%)" text="Het percentage van de gemeten AI-antwoorden (ChatGPT, Gemini, Perplexity, Google AI & Claude) waarin uw merk wordt genoemd." />
+                  </th>
+                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
+                    <TermTooltip label="Position" title="AI Positie (Position)" text="De gemiddelde plek bínnen het AI-antwoord op de momenten dat uw merk wordt genoemd (1.0 = altijd helemaal bovenaan als eerste aanbevolen)." />
+                  </th>
+                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
+                    <TermTooltip label="Search Volume" title="Maandelijks Zoekvolume" text="Gemiddeld aantal maandelijkse zoekopdrachten in Google Nederland (live Google Ads data via DataForSEO; '< 10' bij zeer specifieke nichetermen)." />
+                  </th>
+                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
+                    <TermTooltip label="Top Brands" title="Meest Zichtbare Merken" text="De vijf bedrijven/concurrenten met de hoogste zichtbaarheid rondom deze zoekterm." />
+                  </th>
                   <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', textAlign: 'center', width: '90px', cursor: 'help' }} title="Acties zoals analyseren of archiveren">
                     {isReadOnly ? 'Details' : 'Actions'}
                   </th>

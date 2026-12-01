@@ -1581,4 +1581,120 @@ class DataForSeoService
 
         return 1;
     }
+
+    /**
+     * Fetch real Google Ads monthly search volumes in the Netherlands (location 2528, language 'nl')
+     * via DataForSEO Keywords Data API (/v3/keywords_data/google_ads/search_volume/live).
+     * Supports batching up to hundreds of keywords in a single fast API call.
+     *
+     * @param  array<int, string>  $keywords
+     * @return array<string, int>  Map of lowercase trimmed keyword => monthly search volume (0 if < 10)
+     */
+    public static function fetchSearchVolumes(array $keywords, ?int $projectId = null): array
+    {
+        $resultMap = [];
+        if (empty($keywords) || !self::isConfigured()) {
+            return $resultMap;
+        }
+
+        $sanitizedToOriginals = [];
+        foreach ($keywords as $rawKw) {
+            $origLower = mb_strtolower(trim((string) $rawKw));
+            if ($origLower === '') {
+                continue;
+            }
+            $clean = preg_replace('/[^\p{L}\p{N}\s\-\.\'&\+]/u', ' ', $origLower);
+            $clean = trim(preg_replace('/\s+/', ' ', (string) $clean));
+            if ($clean === '' || mb_strlen($clean) < 2 || mb_strlen($clean) > 80) {
+                $resultMap[$origLower] = 0;
+                continue;
+            }
+            if (count(explode(' ', $clean)) > 10) {
+                $clean = implode(' ', array_slice(explode(' ', $clean), 0, 10));
+            }
+            $sanitizedToOriginals[$clean][] = $origLower;
+        }
+
+        if (empty($sanitizedToOriginals)) {
+            return $resultMap;
+        }
+
+        $uniqueClean = array_keys($sanitizedToOriginals);
+        foreach (array_chunk($uniqueClean, 500) as $batch) {
+            try {
+                $startTime = microtime(true);
+                $resp = Http::withBasicAuth(self::getLogin(), self::getPassword())
+                    ->acceptJson()
+                    ->asJson()
+                    ->timeout(20)
+                    ->post(self::getBaseUrl() . '/keywords_data/google_ads/search_volume/live', [[
+                        'keywords' => array_values($batch),
+                        'location_code' => self::getLocationCode(),
+                        'language_code' => self::getLanguageCode(),
+                    ]]);
+                $durationMs = (int) round((microtime(true) - $startTime) * 1000);
+
+                if (!$resp->successful()) {
+                    continue;
+                }
+
+                $json = $resp->json();
+                $task = $json['tasks'][0] ?? null;
+                if (!is_array($task) || (int) ($task['status_code'] ?? 0) !== 20000) {
+                    continue;
+                }
+
+                $costUsd = (float) ($task['cost'] ?? $json['cost'] ?? 0.0);
+                if ($costUsd > 0) {
+                    LlmCostService::recordUsage(
+                        'dataforseo_serp',
+                        'dataforseo-search-volume',
+                        'keyword_search_volume',
+                        0,
+                        0,
+                        'SUCCESS',
+                        $durationMs,
+                        $projectId,
+                        null,
+                        false,
+                        [
+                            'via' => 'dataforseo_keywords_data',
+                            'keywords_count' => count($batch),
+                            'dataforseo_cost_usd' => $costUsd,
+                        ],
+                        0,
+                        $costUsd
+                    );
+                }
+
+                // Default any sent keyword not echoed back to 0 (< 10 searches)
+                foreach ($batch as $sentClean) {
+                    foreach (($sanitizedToOriginals[$sentClean] ?? []) as $origKey) {
+                        $resultMap[$origKey] = 0;
+                    }
+                }
+
+                foreach (($task['result'] ?? []) as $row) {
+                    if (!is_array($row) || !isset($row['keyword'])) {
+                        continue;
+                    }
+                    $retKw = mb_strtolower(trim((string) $row['keyword']));
+                    $vol = isset($row['search_volume']) && is_numeric($row['search_volume'])
+                        ? max(0, (int) $row['search_volume'])
+                        : 0;
+                    if (isset($sanitizedToOriginals[$retKw])) {
+                        foreach ($sanitizedToOriginals[$retKw] as $origKey) {
+                            $resultMap[$origKey] = $vol;
+                        }
+                    } else {
+                        $resultMap[$retKw] = $vol;
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('[DataForSEO Search Volume Error] ' . $e->getMessage());
+            }
+        }
+
+        return $resultMap;
+    }
 }

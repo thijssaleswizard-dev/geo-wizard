@@ -315,8 +315,14 @@ class ProjectController extends Controller
         $createdKeywords = [];
         $totalCreatedPrompts = 0;
 
+        $cleanedProjectKws = array_values(array_filter(array_map(fn($k) => mb_strtolower(trim((string) $k)), $rawKeywords)));
+        $volumeMap = !empty($cleanedProjectKws)
+            ? \App\Services\DataForSeoService::fetchSearchVolumes($cleanedProjectKws, $project->id)
+            : [];
+
         foreach ($rawKeywords as $idx => $kw) {
-            $cleanKw = strtolower(trim($kw));
+            $cleanKw = mb_strtolower(trim($kw));
+            $kwVolume = array_key_exists($cleanKw, $volumeMap) ? (int) $volumeMap[$cleanKw] : null;
 
             $keyword = Keyword::create([
                 'project_id' => $project->id,
@@ -326,7 +332,7 @@ class ProjectController extends Controller
                 'search_engine' => 'ChatGPT',
                 'sentiment' => 'N/A',
                 'citations_count' => 0,
-                'monthly_searches' => 100,
+                'monthly_searches' => $kwVolume,
                 'competitors_json' => null,
                 'brands_mentioned' => $companyKey,
             ]);
