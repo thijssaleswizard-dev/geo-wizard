@@ -5,17 +5,17 @@ const RELEASES = [
     version: 'v2.7',
     date: '1 december 2026',
     nieuw: [
-      'Directe uitleg-tooltips bij alle begrippen en kolommen: beweeg met je muis over het ?-icoontje bij o.a. Keyword, Rank, Share of Voice, Position en Search Volume voor directe uitleg.',
+      'Uitleg-tooltips bij alle begrippen en tabelkolommen: ga met je muis op het ?-icoontje staan bij Keyword, Rank, Share of Voice, Position, Search Volume, Top Brands en Citations voor directe uitleg.',
       'Uitgebreide Legenda & Begrippenlijst toegevoegd: bekijk direct in de tool een heldere uitleg van alle termen, scores en statusbolletjes.',
       'Downloadbare Begrippenlijst-PDF in SalesWizard-huisstijl: download met één klik een nette PDF om mee te sturen naar klanten, of kopieer de tekst direct naar je klembord.'
     ],
     verbeterd: [
-      'Echte Nederlandse zoekvolumes gekoppeld: Search Volume toont nu het daadwerkelijke maandelijkse Google-zoekvolume in Nederland in plaats van de oude standaardwaarde van 100.',
+      'Live Nederlandse Google-zoekvolumes gekoppeld: bij zowel nieuwe als bestaande zoektermen wordt nu automatisch het echte maandelijkse zoekvolume in Nederland getoond (of "< 10" bij hele specifieke nichetermen).',
       'Zuiverdere Google-zoekresultaten en concurrentiedata: vertekende of generieke bot-resultaten (zoals irrelevante webwarenhuizen) worden nu automatisch uitgefilterd en vervangen door échte Nederlandse zoekresultaten.',
-      'De hele applicatie sluit nu aan op de SalesWizard-huisstijl (diep paars en mintgroen) in combinatie met rustige, overzichtelijke witte schermen.',
-      'De bovenbalk heeft meer ruimte gekregen en dubbele projectvermeldingen zijn opgeruimd.'
+      'De hele applicatie sluit nu aan op de SalesWizard-huisstijl (diep paars en mintgroen) in combinatie met rustige, overzichtelijke witte schermen en een ruimere bovenbalk.'
     ],
     opgelost: [
+      'Opgelost dat Search Volume bij zoektermen altijd vaststond op de standaardwaarde 100.',
       'Opgelost dat bij samengestelde domeinnamen (zoals met "loodgieter" of "parket") ook andere generieke domeinen per ongeluk als eigen merk werden gemarkeerd in de concurrentielijst.'
     ]
   },
