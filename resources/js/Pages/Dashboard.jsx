@@ -356,7 +356,7 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
       if (activeTab === 'report') {
         return <PromptReport key={`report_${activeWorkspace}`} activeWorkspace={activeWorkspace} currentUser={currentUser} />;
       }
-      return <Keywords key={activeWorkspace} currentUser={currentUser} activeWorkspace={activeWorkspace} activeClient={activeClient} enabledEngines={enabledEngines} onUpdateAddonPrompts={handleUpdateAddonPrompts} />;
+      return <Keywords key={activeWorkspace} currentUser={currentUser} activeWorkspace={activeWorkspace} activeClient={activeClient} enabledEngines={enabledEngines} onUpdateAddonPrompts={handleUpdateAddonPrompts} onOpenGuide={() => setIsGuideOpen(true)} />;
     }
     if (activeTab === 'llm_costs') {
       return <LlmCosts currentUser={currentUser} enabledEngines={enabledEngines} />;
@@ -372,11 +372,11 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
     }
     switch (activeTab) {
       case 'overview':
-        return <Keywords key={activeWorkspace} currentUser={currentUser} activeWorkspace={activeWorkspace} activeClient={activeClient} enabledEngines={enabledEngines} onUpdateAddonPrompts={handleUpdateAddonPrompts} />;
+        return <Keywords key={activeWorkspace} currentUser={currentUser} activeWorkspace={activeWorkspace} activeClient={activeClient} enabledEngines={enabledEngines} onUpdateAddonPrompts={handleUpdateAddonPrompts} onOpenGuide={() => setIsGuideOpen(true)} />;
       case 'report':
         return <PromptReport key={`report_${activeWorkspace}`} activeWorkspace={activeWorkspace} currentUser={currentUser} />;
       case 'keywords':
-        return <Keywords key={activeWorkspace} currentUser={currentUser} activeWorkspace={activeWorkspace} activeClient={activeClient} enabledEngines={enabledEngines} onUpdateAddonPrompts={handleUpdateAddonPrompts} />;
+        return <Keywords key={activeWorkspace} currentUser={currentUser} activeWorkspace={activeWorkspace} activeClient={activeClient} enabledEngines={enabledEngines} onUpdateAddonPrompts={handleUpdateAddonPrompts} onOpenGuide={() => setIsGuideOpen(true)} />;
       case 'citations':
         return <Citations key={activeWorkspace} activeWorkspace={activeWorkspace} enabledEngines={enabledEngines} />;
       case 'recommendations':
@@ -605,12 +605,12 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
               </button>
             )}
 
-            {/* Handleiding & Rondleiding button */}
+            {/* Legenda & Handleiding button */}
             <button
               type="button"
               data-tour="header-guide-btn"
               onClick={() => setIsGuideOpen(true)}
-              title="Open de Handleiding, Begrippenlijst & Interactieve Rondleiding"
+              title="Open de Legenda, Begrippenlijst & Handleiding"
               style={{
                 padding: '6px 12px',
                 borderRadius: '8px',
@@ -628,7 +628,7 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
               onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#ffffff'; }}
             >
               <BookOpen size={15} style={{ color: '#64748b' }} />
-              Handleiding
+              Legenda &amp; Handleiding
             </button>
 
             <div style={{ width: '1px', height: '22px', backgroundColor: '#e2e8f0', margin: '0 4px' }}></div>

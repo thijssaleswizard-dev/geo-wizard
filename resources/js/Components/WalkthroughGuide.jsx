@@ -1,8 +1,157 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   BookOpen, X, ChevronRight, ChevronLeft,
-  Play, CheckCircle2, Sparkles, Layers, FileText, ArrowRight
+  Play, CheckCircle2, Sparkles, Copy, Check, Download
 } from 'lucide-react';
+
+const LEGEND_STATUS_ITEMS = [
+  {
+    badge: (
+      <span style={{
+        fontSize: '11px',
+        fontWeight: 600,
+        color: '#0f172a',
+        backgroundColor: '#ffffff',
+        border: '1px solid #e2e8f0',
+        padding: '2px 9px',
+        borderRadius: '6px',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '6px',
+        whiteSpace: 'nowrap'
+      }}>
+        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#47ca9b' }} />
+        Vermeld (#1)
+      </span>
+    ),
+    meaning: 'Uw merk wordt genoemd in het AI-antwoord. Het getal tussen haakjes is de plek in de aanbevelingsvolgorde (#1 = als eerste genoemd).'
+  },
+  {
+    badge: (
+      <span style={{
+        fontSize: '11px',
+        fontWeight: 500,
+        color: '#64748b',
+        backgroundColor: '#f8fafc',
+        border: '1px solid #e2e8f0',
+        padding: '2px 9px',
+        borderRadius: '6px',
+        whiteSpace: 'nowrap'
+      }}>
+        Niet vermeld
+      </span>
+    ),
+    meaning: 'De AI-zoekmachine heeft de vraag beantwoord, maar uw bedrijfsnaam of domein komt niet voor in dit antwoord.'
+  },
+  {
+    badge: (
+      <span style={{
+        fontSize: '11px',
+        fontWeight: 500,
+        color: '#64748b',
+        backgroundColor: '#f8fafc',
+        border: '1px solid #e2e8f0',
+        padding: '2px 9px',
+        borderRadius: '999px',
+        whiteSpace: 'nowrap'
+      }}>
+        0-meting: #2 · 4 merken · 6 bronnen
+      </span>
+    ),
+    meaning: 'Toont de startpositie bij de nulmeting, hoeveel merken/concurrenten in totaal genoemd zijn en hoeveel bronwebsites zijn geraadpleegd.'
+  },
+  {
+    badge: (
+      <span style={{
+        fontSize: '11px',
+        fontWeight: 600,
+        color: '#475569',
+        backgroundColor: '#ffffff',
+        border: '1px solid #e2e8f0',
+        padding: '2px 9px',
+        borderRadius: '6px',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '6px',
+        whiteSpace: 'nowrap'
+      }}>
+        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
+        Mislukt / Niet gemeten
+      </span>
+    ),
+    meaning: 'Een AI-zoekmachine reageerde tijdelijk niet tijdens de meting. Dit resultaat telt niet negatief mee in uw zichtbaarheidsscore.'
+  }
+];
+
+const GLOSSARY_SECTIONS = [
+  {
+    category: 'Basisbegrippen',
+    items: [
+      {
+        term: 'GEO (Generative Engine Optimization)',
+        desc: 'Het optimaliseren van uw online zichtbaarheid zodat AI-zoekmachines (zoals ChatGPT, Google Gemini en Perplexity) uw bedrijf actief aanbevelen en citeren.'
+      },
+      {
+        term: 'Prompt',
+        desc: 'Een volledige, natuurlijke vraag zoals een klant die stelt aan een AI-assistent (bijv. "Welke specialist in duurzame ventilatie is geschikt voor hoogbouw?"). Prompts vormen de basis van elke meting.'
+      },
+      {
+        term: 'Losse prompt',
+        desc: 'Een losstaande AI-zoekvraag die zelfstandig wordt gemonitord, zonder dat deze gekoppeld hoeft te zijn aan een klassiek Google-zoekwoord.'
+      },
+      {
+        term: 'Zoekterm (Keyword)',
+        desc: 'Een traditioneel Google-zoekwoord (bijv. "ventilatieroosters hoogbouw"). Hiermee volgen we uw klassieke Google-positie en zoekvolume, en groeperen we bijbehorende prompts.'
+      },
+      {
+        term: 'AI-zoekmachines (AI Engines)',
+        desc: 'Elke prompt wordt getest in 6 toonaangevende AI-platformen: ChatGPT, Google Gemini, Google AI Overviews, Google AI Mode, Perplexity en Claude.'
+      }
+    ]
+  },
+  {
+    category: 'Scores & Posities',
+    items: [
+      {
+        term: '0-meting (Nulmeting)',
+        desc: 'De allereerste meting van uw project of prompt. Dit startpunt blijft bewaard zodat u in grafieken en rapportages precies ziet hoeveel uw zichtbaarheid groeit.'
+      },
+      {
+        term: 'Share of Voice (SoV %)',
+        desc: 'Het aandeel van de gemeten AI-antwoorden waarin uw merk wordt genoemd. Bevelen 3 van de 6 AI-zoekmachines uw bedrijf aan? Dan is uw Share of Voice 50%.'
+      },
+      {
+        term: 'AI Positie (Position)',
+        desc: 'De plek waarop uw merk in een AI-antwoord wordt genoemd ten opzichte van andere bedrijven (#1 betekent als allereerste aanbevolen). Hoe lager het getal, hoe sterker de aanbeveling.'
+      },
+      {
+        term: 'Google Rank (Rank)',
+        desc: 'Uw organische positie in de klassieke zoekresultaten van Google.nl op de gekoppelde zoekterm (bijv. #3 = derde plek in Google).'
+      },
+      {
+        term: 'Search Volume (Zoekvolume)',
+        desc: 'Schatting van het gemiddeld aantal maandelijkse zoekopdrachten in Google Nederland op die zoekterm.'
+      }
+    ]
+  },
+  {
+    category: 'Bronnen, Concurrentie & Metingen',
+    items: [
+      {
+        term: 'Merken / Top Brands',
+        desc: 'Alle bedrijven en concurrenten die door de AI-zoekmachines in dezelfde antwoorden worden genoemd of vergeleken met uw merk.'
+      },
+      {
+        term: 'Bronnen (Citations / Sources)',
+        desc: 'De specifieke webpagina\'s, artikelen en reviewsites die een AI-zoekmachine raadpleegt en als klikbare bronvermelding meestuurt om haar antwoord te onderbouwen.'
+      },
+      {
+        term: 'Scrapen / Opnieuw scrapen',
+        desc: 'Het live opvragen van de nieuwste antwoorden bij alle AI-zoekmachines. Bij opnieuw scrapen worden de actuele cijfers ververst terwijl uw 0-meting en historie bewaard blijven.'
+      }
+    ]
+  }
+];
 
 export default function WalkthroughGuide({
   currentUser,
@@ -16,8 +165,32 @@ export default function WalkthroughGuide({
 }) {
   const isKlant = currentUser?.role === 'klant';
   const [guideSection, setGuideSection] = useState('begrippen');
+  const [copiedGlossary, setCopiedGlossary] = useState(false);
   const [tourStep, setTourStep] = useState(0);
   const [targetRect, setTargetRect] = useState(null);
+
+  const handleCopyGlossary = () => {
+    const lines = ['GEO Wizard — Legenda & Begrippenlijst', ''];
+    GLOSSARY_SECTIONS.forEach(sec => {
+      lines.push(`--- ${sec.category} ---`);
+      sec.items.forEach(it => {
+        lines.push(`• ${it.term}: ${it.desc}`);
+      });
+      lines.push('');
+    });
+    lines.push('--- Status-indicatoren ---');
+    lines.push('• Vermeld (#1): Uw merk wordt genoemd in het AI-antwoord (#1 = als eerste aanbevolen).');
+    lines.push('• Niet vermeld: De AI-zoekmachine gaf wel antwoord, maar noemde uw merk niet.');
+    lines.push('• 0-meting: Uw startpositie bij de eerste meting, ter vergelijking met nu.');
+    lines.push('• Niet gemeten / Mislukt: Een AI-zoekmachine reageerde tijdelijk niet (telt niet negatief mee).');
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lines.join('\n')).then(() => {
+        setCopiedGlossary(true);
+        setTimeout(() => setCopiedGlossary(false), 2500);
+      });
+    }
+  };
 
   const getTourSteps = useCallback(() => {
     if (isKlant) {
@@ -416,7 +589,8 @@ export default function WalkthroughGuide({
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
-              maxWidth: '640px',
+              maxWidth: '720px',
+              maxHeight: '86vh',
               backgroundColor: 'var(--bg-card, #ffffff)',
               borderRadius: 'var(--border-radius-lg, 16px)',
               boxShadow: 'var(--shadow-premium, 0 20px 25px -5px rgba(68, 0, 153, 0.08))',
@@ -455,7 +629,7 @@ export default function WalkthroughGuide({
                     fontFamily: "'Outfit', sans-serif",
                     color: 'var(--text-primary, #0f172a)'
                   }}>
-                    GEO Wizard — Korte Gids
+                    GEO Wizard — Legenda &amp; Handleiding
                   </h2>
                 </div>
               </div>
@@ -484,40 +658,93 @@ export default function WalkthroughGuide({
             {/* Saleswizard Tabs */}
             <div style={{
               display: 'flex',
-              gap: '6px',
-              padding: '12px 24px 0',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '8px',
+              padding: '10px 24px 0',
               backgroundColor: '#ffffff',
               borderBottom: '1px solid var(--border-light, #f1f5f9)'
             }}>
-              {[
-                { id: 'begrippen', label: 'Begrippen' },
-                { id: 'pakketten', label: 'Pakketten & Limieten' },
-                { id: 'tips', label: 'Tips & Rapportage' }
-              ].map(tab => {
-                const active = guideSection === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setGuideSection(tab.id)}
+              <div style={{ display: 'flex', gap: '6px' }}>
+                {[
+                  { id: 'begrippen', label: 'Legenda & Begrippen' },
+                  { id: 'pakketten', label: 'Pakketten & Limieten' },
+                  { id: 'tips', label: 'Tips & Rapportage' }
+                ].map(tab => {
+                  const active = guideSection === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setGuideSection(tab.id)}
+                      style={{
+                        padding: '8px 14px',
+                        borderTop: 'none',
+                        borderLeft: 'none',
+                        borderRight: 'none',
+                        borderBottom: active ? '2px solid var(--brand-primary, #440099)' : '2px solid transparent',
+                        backgroundColor: 'transparent',
+                        color: active ? 'var(--brand-primary, #440099)' : 'var(--text-secondary, #475569)',
+                        fontWeight: active ? 700 : 500,
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease'
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {guideSection === 'begrippen' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+                  {!isKlant && (
+                    <button
+                      type="button"
+                      onClick={handleCopyGlossary}
+                      style={{
+                        padding: '5px 11px',
+                        borderRadius: '6px',
+                        border: '1px solid #e2e8f0',
+                        backgroundColor: copiedGlossary ? '#e8f8f2' : '#f8fafc',
+                        color: copiedGlossary ? '#1f7a5c' : '#334155',
+                        fontSize: '11.5px',
+                        fontWeight: 600,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {copiedGlossary ? <Check size={12} /> : <Copy size={12} />}
+                      {copiedGlossary ? 'Gekopieerd!' : 'Kopieer tekst'}
+                    </button>
+                  )}
+                  <a
+                    href="/api/reports/glossary/pdf"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     style={{
-                      padding: '8px 14px',
-                      borderTop: 'none',
-                      borderLeft: 'none',
-                      borderRight: 'none',
-                      borderBottom: active ? '2px solid var(--brand-primary, #440099)' : '2px solid transparent',
-                      backgroundColor: 'transparent',
-                      color: active ? 'var(--brand-primary, #440099)' : 'var(--text-secondary, #475569)',
-                      fontWeight: active ? 700 : 500,
-                      fontSize: '13px',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease'
+                      padding: '5px 12px',
+                      borderRadius: '6px',
+                      backgroundColor: '#440099',
+                      color: '#ffffff',
+                      fontSize: '11.5px',
+                      fontWeight: 600,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      textDecoration: 'none',
+                      cursor: 'pointer'
                     }}
                   >
-                    {tab.label}
-                  </button>
-                );
-              })}
+                    <Download size={12} />
+                    Download PDF
+                  </a>
+                </div>
+              )}
             </div>
 
             {/* Content Body */}
@@ -525,48 +752,90 @@ export default function WalkthroughGuide({
               padding: '20px 24px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '10px'
+              gap: '16px',
+              overflowY: 'auto',
+              flex: 1
             }}>
               {guideSection === 'begrippen' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {[
-                    {
-                      label: 'Keywords & Prompts',
-                      text: 'Elk zoekwoord (keyword) maakt 3 natuurlijke zoekvragen (prompts) aan die we testen in ChatGPT, Gemini en Perplexity.'
-                    },
-                    {
-                      label: 'Share of Voice (%)',
-                      text: 'Het percentage AI-modellen dat het merk noemt. Noemen 2 van de 4 modellen uw bedrijf? Dan is de Share of Voice 50%.'
-                    },
-                    {
-                      label: 'AI Positie vs. Google Rank',
-                      text: 'Google Rank is uw klassieke positie in Google. AI Positie (#1 - #20) is de gemiddelde aanbevelingsplek in het AI-antwoord.'
-                    },
-                    {
-                      label: 'Nulmeting & Citations',
-                      text: 'De allereerste scan blijft altijd bewaard als Nulmeting voor de grafiek. Bij Citations/Sources ziet u welke websites de AI als bron gebruikt.'
-                    }
-                  ].map((item, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: 'var(--border-radius-sm, 6px)',
-                        backgroundColor: 'var(--bg-app, #f8fafc)',
-                        border: '1px solid var(--border-light, #f1f5f9)'
-                      }}
-                    >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  {/* 1. Visuele Status Legenda */}
+                  <div style={{
+                    padding: '14px 16px',
+                    borderRadius: '8px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px'
+                  }}>
+                    <div style={{
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px',
+                      color: '#440099'
+                    }}>
+                      Visuele Legenda (Labels &amp; Kleuren)
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {LEGEND_STATUS_ITEMS.map((st, sIdx) => (
+                        <div
+                          key={sIdx}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '12px',
+                            flexWrap: 'wrap'
+                          }}
+                        >
+                          <div style={{ minWidth: '185px', paddingTop: '1px' }}>
+                            {st.badge}
+                          </div>
+                          <div style={{ flex: 1, minWidth: '220px', fontSize: '12.5px', color: '#475569', lineHeight: 1.5 }}>
+                            {st.meaning}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 2. Categorized Glossary */}
+                  {GLOSSARY_SECTIONS.map((sec, secIdx) => (
+                    <div key={secIdx} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       <div style={{
-                        fontSize: '13px',
+                        fontSize: '11.5px',
                         fontWeight: 700,
-                        color: 'var(--brand-primary, #440099)',
-                        marginBottom: '2px',
-                        fontFamily: "'Outfit', sans-serif"
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.5px',
+                        color: '#64748b'
                       }}>
-                        {item.label}
+                        {sec.category}
                       </div>
-                      <div style={{ fontSize: '13px', color: 'var(--text-secondary, #475569)', lineHeight: 1.5 }}>
-                        {item.text}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {sec.items.map((item, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              padding: '10px 14px',
+                              borderRadius: '6px',
+                              backgroundColor: '#ffffff',
+                              border: '1px solid #e2e8f0'
+                            }}
+                          >
+                            <div style={{
+                              fontSize: '13px',
+                              fontWeight: 700,
+                              color: '#0f172a',
+                              marginBottom: '2px',
+                              fontFamily: "'Outfit', sans-serif"
+                            }}>
+                              {item.term}
+                            </div>
+                            <div style={{ fontSize: '12.5px', color: '#475569', lineHeight: 1.5 }}>
+                              {item.desc}
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   ))}

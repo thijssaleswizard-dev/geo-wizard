@@ -66,6 +66,7 @@ Route::post('/llm-costs/cleanup-legacy', [LlmCostController::class, 'cleanupLega
 // Reports Routes (SalesWizard 16:9 Slide Layout & PDF Export)
 Route::get('/reports/prompts', [ReportController::class, 'promptReportData']);
 Route::get('/reports/prompts/pdf', [ReportController::class, 'promptReportPdf']);
+Route::get('/reports/glossary/pdf', [ReportController::class, 'glossaryPdf']);
 
 // Scraper Routes
 Route::post('/scraper/run', [OverviewController::class, 'runScraper']);

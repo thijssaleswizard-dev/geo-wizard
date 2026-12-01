@@ -108,4 +108,23 @@ class ReportController extends Controller
 
         return $pdf->download($filename);
     }
+
+    public function glossaryPdf(Request $request)
+    {
+        $html = view('reports.glossary-pdf')->render();
+
+        $pdf = Pdf::loadHTML($html)
+            ->setPaper('a4', 'portrait')
+            ->setOption('defaultFont', 'DejaVu Sans')
+            ->setOption('isHtml5ParserEnabled', true)
+            ->setOption('isRemoteEnabled', true);
+
+        $filename = 'SalesWizard-GEO-Begrippenlijst-en-Legenda.pdf';
+
+        if ($request->boolean('preview', false)) {
+            return $pdf->stream($filename);
+        }
+
+        return $pdf->download($filename);
+    }
 }

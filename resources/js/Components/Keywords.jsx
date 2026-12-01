@@ -3,7 +3,7 @@ import PromptReport from './PromptReport';
 import {
   ChevronRight, ChevronDown, ChevronUp, Plus, Search, Trash2, Archive, RotateCcw,
   Sparkles, Play, Edit2, X, AlertTriangle, Loader2,
-  ArrowLeft, ArrowRight, Download, Share2, RotateCw, RefreshCw, FileText, History, Check
+  ArrowLeft, ArrowRight, Download, Share2, RotateCw, RefreshCw, FileText, History, Check, BookOpen
 } from 'lucide-react';
 
 const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size = 20, style = {} }) => {
@@ -544,7 +544,7 @@ const EngineLogos = {
   )
 };
 
-export default function Keywords({ currentUser, activeWorkspace, activeClient, enabledEngines, onUpdateAddonPrompts }) {
+export default function Keywords({ currentUser, activeWorkspace, activeClient, enabledEngines, onUpdateAddonPrompts, onOpenGuide }) {
   const isStaffOrAdmin = currentUser?.role === 'medewerker' || currentUser?.role === 'admin';
   const isReadOnly = !isStaffOrAdmin;
   const [keywords, setKeywords] = useState([]);
@@ -4859,6 +4859,33 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
             </span>
           </button>
         </div>
+
+        {onOpenGuide && (
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            title="Bekijk de legenda en uitleg van alle begrippen"
+            style={{
+              padding: '6px 12px',
+              marginBottom: '6px',
+              borderRadius: '6px',
+              backgroundColor: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              color: '#475569',
+              fontSize: '12px',
+              fontWeight: 600,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              cursor: 'pointer'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f5f0ff'; e.currentTarget.style.color = '#440099'; e.currentTarget.style.borderColor = '#e4d9f7'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#f8fafc'; e.currentTarget.style.color = '#475569'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+          >
+            <BookOpen size={13} />
+            Legenda &amp; Begrippen
+          </button>
+        )}
       </div>
 
       {/* Filter box */}

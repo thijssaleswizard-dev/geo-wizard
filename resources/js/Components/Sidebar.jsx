@@ -568,7 +568,7 @@ export default function Sidebar({
           onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.03)'; }}
         >
           <HelpCircle size={15} style={{ color: 'rgba(255,255,255,0.5)', flexShrink: 0 }} />
-          <span>Handleiding &amp; Rondleiding</span>
+          <span>Legenda &amp; Handleiding</span>
         </button>
       </div>
 
