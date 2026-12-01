@@ -710,7 +710,13 @@ class PromptReportService
                 if ($key === '') {
                     continue;
                 }
-                $isSelf = !empty($c['isSelf']) || !empty($c['isTarget']) || ($cleanSelf !== '' && str_contains(preg_replace('/[^a-z0-9]/', '', $key), $cleanSelf));
+                $isSelf = $dom !== ''
+                    ? AiEngineService::isSelfDomain($dom, $companyDomain)
+                    : AiEngineService::isSelfBrandName($brand, $companyDomain);
+                if (!$isSelf && $dom !== '' && AiEngineService::isSelfBrandName($brand, $companyDomain)) {
+                    $domBase = explode('.', preg_replace('#^www\.#i', '', $dom))[0] ?? $dom;
+                    $brand = ucwords(str_replace(['-', '_'], ' ', $domBase));
+                }
 
                 if (!isset($byDomain[$key])) {
                     $byDomain[$key] = [

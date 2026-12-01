@@ -379,8 +379,64 @@ class AiEngineService
         $cleaned = preg_replace('#^https?://#i', '', $cleaned);
         $cleaned = preg_replace('#^www\.#i', '', $cleaned);
         $cleaned = explode('/', $cleaned)[0];
-        $cleaned = preg_replace('/\.(co\.[a-z]{2}|[a-z]{2,10})$/i', '', $cleaned);
+        $cleaned = preg_replace('/\.(co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2,10})$/i', '', $cleaned);
         return trim($cleaned);
+    }
+
+    /**
+     * Strictly determine if a candidate domain belongs to the target client/workspace.
+     * Prevents substring false positives (e.g. 'loodgiet.nl' or 'loodgieter.nl' matching 'loodgieter-middennederland.nl',
+     * or 'parket.nl' / 'wiggers.nl' matching 'wiggersparket.nl').
+     */
+    public static function isSelfDomain(?string $candidateDomain, ?string $targetCompany): bool
+    {
+        $candRaw = strtolower(trim((string) $candidateDomain));
+        $targRaw = strtolower(trim((string) $targetCompany));
+        if ($candRaw === '' || $targRaw === '') {
+            return false;
+        }
+
+        $candHost = explode('/', preg_replace('#^https?://(www\.)?|^www\.#i', '', $candRaw))[0];
+        $targHost = explode('/', preg_replace('#^https?://(www\.)?|^www\.#i', '', $targRaw))[0];
+        if ($candHost === '' || $targHost === '') {
+            return false;
+        }
+
+        // 1. Exact host or subdomain of target host (when target includes a TLD)
+        if (str_contains($targHost, '.')) {
+            if ($candHost === $targHost || str_ends_with($candHost, '.' . $targHost)) {
+                return true;
+            }
+        }
+
+        // 2. Compare registrable root label strictly (allowing only hyphen/underscore differences, NEVER substring!)
+        $extractRoot = static function (string $host): string {
+            $withoutTld = preg_replace('/\.(co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2,10})$/i', '', $host);
+            $parts = array_values(array_filter(explode('.', (string) $withoutTld), fn($p) => $p !== ''));
+            $sld = !empty($parts) ? end($parts) : (string) $withoutTld;
+            return preg_replace('/[^a-z0-9]/', '', $sld);
+        };
+
+        $candRoot = $extractRoot($candHost);
+        $targRoot = $extractRoot($targHost);
+
+        return $candRoot !== '' && $candRoot === $targRoot;
+    }
+
+    /**
+     * Strictly determine if a plain brand name (without URL) is the target brand.
+     */
+    public static function isSelfBrandName(?string $candidateBrand, ?string $targetCompany): bool
+    {
+        $targRoot = preg_replace('/[^a-z0-9]/', '', self::cleanBrandKey($targetCompany));
+        if ($targRoot === '') {
+            return false;
+        }
+        $normCand = strtolower((string) $candidateBrand);
+        $normCand = preg_replace('/\b(b\.?v\.?|n\.?v\.?|v\.?o\.?f\.?)\b/i', '', $normCand);
+        $normCand = preg_replace('/[^a-z0-9]/', '', $normCand);
+
+        return $normCand !== '' && $normCand === $targRoot;
     }
 
     public static function isEngineEnabled(string $key): bool

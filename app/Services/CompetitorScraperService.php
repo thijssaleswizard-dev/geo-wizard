@@ -91,10 +91,15 @@ class CompetitorScraperService
                         $dom = strtolower(str_replace('www.', '', $oldItem['domain'] ?? ''));
                         if ($dom && !$this->isPortalOrSpam($dom) && $this->isRelevantToQuery($oldItem['brand'] ?? '', '', $dom, "https://{$dom}/", $cleanKw, $cleanCompany)) {
                             if (!isset($groundedData[$dom])) {
+                                $isTrueSelf = AiEngineService::isSelfDomain($dom, $cleanDomain);
+                                $rawOldBrand = $oldItem['brand'] ?? '';
+                                if (!$isTrueSelf && AiEngineService::isSelfBrandName($rawOldBrand, $cleanCompany)) {
+                                    $rawOldBrand = '';
+                                }
                                 $groundedData[$dom] = [
-                                    'brand' => $this->cleanBrandFromTitle($oldItem['brand'] ?? '', $dom),
+                                    'brand' => $isTrueSelf ? $selfName : $this->cleanBrandFromTitle($rawOldBrand, $dom),
                                     'domain' => $dom,
-                                    'isSelf' => !empty($oldItem['isSelf']) || str_contains($dom, $cleanCompany) || str_contains($cleanCompany, explode('.', $dom)[0]),
+                                    'isSelf' => $isTrueSelf,
                                     'sov' => 0,
                                     'position' => '3.0',
                                     'citations' => count($oldItem['citationUrls'] ?? []) ?: 1,
@@ -128,7 +133,7 @@ class CompetitorScraperService
                         $dom = strtolower(str_replace('www.', '', $host));
                         if (!$this->isPortalOrSpam($dom)) {
                             $brand = $this->cleanBrandFromTitle('', $dom);
-                            $isSelf = str_contains($dom, $cleanCompany) || str_contains($cleanCompany, explode('.', $dom)[0]);
+                            $isSelf = AiEngineService::isSelfDomain($dom, $cleanDomain);
                             if (!isset($groundedData[$dom])) {
                                 $groundedData[$dom] = [
                                     'brand' => $brand,
@@ -572,7 +577,7 @@ class CompetitorScraperService
                         $base = preg_replace('/[^a-z0-9]/', '', explode('.', $d)[0]);
                         $citationDomainMap[$base] = ['domain' => $d, 'url' => $url, 'title' => $citTitle];
 
-                        $isSelf = ($d === $cleanDomain) || str_contains($d, $cleanCompany) || str_contains($cleanCompany, explode('.', $d)[0]);
+                        $isSelf = AiEngineService::isSelfDomain($d, $cleanDomain);
                         $brandName = $isSelf
                             ? ucwords(str_replace(['-', '_'], ' ', $cleanCompany))
                             : $this->cleanBrandFromTitle($citTitle, $d);
@@ -618,7 +623,7 @@ class CompetitorScraperService
                         if ($lHost) {
                             $lDom = strtolower(str_replace('www.', '', $lHost));
                             if ($lDom && !$this->isPortalOrSpam($lDom)) {
-                                $isSelf = ($lDom === $cleanDomain) || str_contains($lDom, $cleanCompany) || str_contains($cleanCompany, explode('.', $lDom)[0]);
+                                $isSelf = AiEngineService::isSelfDomain($lDom, $cleanDomain);
                                 $bName = $isSelf
                                     ? ucwords(str_replace(['-', '_'], ' ', $cleanCompany))
                                     : $this->cleanBrandFromTitle($anchor, $lDom);
@@ -689,7 +694,7 @@ class CompetitorScraperService
                         }
 
                         $tableRank++;
-                        $isSelf = ($normCell === $normSelf) || str_contains($normCell, $normSelf) || str_contains($normSelf, $normCell);
+                        $isSelf = AiEngineService::isSelfBrandName($firstCell, $cleanCompany);
                         $dom = $isSelf ? $cleanDomain : ($citationDomainMap[$normCell]['domain'] ?? null);
                         $citUrl = $isSelf ? "https://{$cleanDomain}/" : ($citationDomainMap[$normCell]['url'] ?? null);
 
@@ -886,13 +891,14 @@ class CompetitorScraperService
             $response = Http::withBasicAuth($login, $password)
                 ->acceptJson()
                 ->asJson()
-                ->timeout(25)
+                ->timeout(30)
                 ->post(DataForSeoService::getBaseUrl() . '/serp/google/organic/live/advanced', [[
                     'keyword' => $query,
                     'location_code' => DataForSeoService::getLocationCode(),
                     'language_code' => DataForSeoService::getLanguageCode(),
                     'device' => 'desktop',
                     'depth' => 30,
+                    'resolve_poisoned_results' => (bool) config('geo.dataforseo_resolve_poisoned_results', true),
                 ]]);
 
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
@@ -938,7 +944,7 @@ class CompetitorScraperService
                     return;
                 }
                 $brand = $this->cleanBrandFromTitle($title, $dom);
-                $isSelf = str_contains($dom, $cleanCompany) || str_contains($cleanCompany, explode('.', $dom)[0]);
+                $isSelf = AiEngineService::isSelfDomain($dom, $cleanCompany);
 
                 if (!isset($found[$dom])) {
                     $found[$dom] = [
@@ -1052,7 +1058,7 @@ Regels:
                     }
 
                     $rankIdx++;
-                    $isSelf = ($bDom === $cleanDomain) || str_contains($bDom, $cleanCompany);
+                    $isSelf = AiEngineService::isSelfDomain($bDom, $cleanDomain);
                     if (!isset($found[$bDom])) {
                         $found[$bDom] = [
                             'brand' => $bName,
@@ -1113,7 +1119,7 @@ Regels:
                             $dom = strtolower(str_replace('www.', '', $host));
                             if ($dom && !$this->isPortalOrSpam($dom) && $this->isRelevantToQuery($title, $snippet, $dom, $realUrl, $query, $cleanCompany)) {
                                 $brand = $this->cleanBrandFromTitle($title, $dom);
-                                $isSelf = str_contains($dom, $cleanCompany) || str_contains($cleanCompany, explode('.', $dom)[0]);
+                                $isSelf = AiEngineService::isSelfDomain($dom, $cleanCompany);
                                 if (!isset($found[$dom])) {
                                     $found[$dom] = [
                                         'brand' => $brand,
@@ -1178,7 +1184,7 @@ Regels:
                                 $dom = strtolower(str_replace('www.', '', $host));
                                 if ($dom && !$this->isPortalOrSpam($dom) && $this->isRelevantToQuery($title, $snippet, $dom, $realUrl, $query, $cleanCompany)) {
                                     $brand = $this->cleanBrandFromTitle($title, $dom);
-                                    $isSelf = str_contains($dom, $cleanCompany) || str_contains($cleanCompany, explode('.', $dom)[0]);
+                                    $isSelf = AiEngineService::isSelfDomain($dom, $cleanCompany);
                                     if (!isset($found[$dom])) {
                                         $found[$dom] = [
                                             'brand' => $brand,

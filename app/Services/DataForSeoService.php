@@ -630,6 +630,7 @@ class DataForSeoService
                 'methodLabel' => 'Google Gemini Web UI (DataForSEO Live)',
             ];
         }
+        $resolvePoisoned = (bool) config('geo.dataforseo_resolve_poisoned_results', true);
         $specs['aioverviews'] = [
             'endpoint' => '/serp/google/organic/live/advanced',
             'payload' => [[
@@ -639,6 +640,7 @@ class DataForSeoService
                 'device' => 'desktop',
                 'depth' => 10,
                 'load_async_ai_overview' => true,
+                'resolve_poisoned_results' => $resolvePoisoned,
             ]],
             'logEngine' => 'gemini',
             'logModel' => 'google-ai-overviews',

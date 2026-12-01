@@ -1734,20 +1734,47 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
     }
 
     if (comps && comps.length > 0) {
+      const extractStrictRoot = (val) => {
+        if (!val) return '';
+        const host = String(val).toLowerCase().trim()
+          .replace(/^https?:\/\/(www\.)?|^www\./i, '')
+          .split('/')[0];
+        const withoutTld = host.replace(/\.(co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2,10})$/i, '');
+        const parts = withoutTld.split('.').filter(Boolean);
+        const sld = parts.length > 0 ? parts[parts.length - 1] : withoutTld;
+        return sld.replace(/[^a-z0-9]/g, '');
+      };
+      const wsHost = String(activeWorkspace || '').toLowerCase().trim()
+        .replace(/^https?:\/\/(www\.)?|^www\./i, '')
+        .split('/')[0];
+      const wsRoot = extractStrictRoot(wsHost);
+      let selfAssigned = false;
+
       let activeRank = 0;
       return comps.map((c) => {
         const sovVal = typeof c.sov === 'number' ? c.sov : 0;
         if (sovVal > 0) activeRank++;
         const resolvedRank = c.rank ? String(c.rank) : (sovVal > 0 ? `#${activeRank}` : '-');
+        const cDom = (c.domain || `${(c.name || 'bedrijf').toLowerCase().replace(/[^a-z0-9]/g, '')}.nl`).toLowerCase().replace(/^www\./i, '');
+        const cRoot = extractStrictRoot(cDom);
+        const exactMatch = Boolean(
+          wsRoot && (
+            (wsHost.includes('.') && (cDom === wsHost || cDom.endsWith(`.${wsHost}`))) ||
+            (cRoot && cRoot === wsRoot)
+          )
+        );
+        const rowIsSelf = !selfAssigned && exactMatch;
+        if (rowIsSelf) selfAssigned = true;
+
         return {
           rank: resolvedRank,
           brand: c.brand || c.name || (c.domain ? c.domain.split('.')[0].toUpperCase() : 'BEDRIJF'),
-          domain: c.domain || `${(c.name || 'bedrijf').toLowerCase().replace(/[^a-z0-9]/g, '')}.nl`,
-          isSelf: Boolean(c.isSelf || c.isTarget || (c.domain && c.domain.toLowerCase().replace(/[^a-z0-9]/g, '').includes((activeWorkspace || '').toLowerCase().replace(/\.(nl|com|eu|de|be|org|net|io|co|info|biz|[a-z]{2,8})$/i, '').replace(/[^a-z0-9]/g, '')))),
+          domain: cDom,
+          isSelf: rowIsSelf,
           sov: sovVal,
           position: sovVal > 0 ? (c.position || '-') : '-',
           citations: typeof c.citations === 'number' ? c.citations : (typeof c.citationsCount === 'number' ? c.citationsCount : 0),
-          citationUrls: (c.citationUrls && c.citationUrls.length > 0) ? c.citationUrls : (c.domain ? [`https://${c.domain}/`] : [])
+          citationUrls: (c.citationUrls && c.citationUrls.length > 0) ? c.citationUrls : (cDom ? [`https://${cDom}/`] : [])
         };
       });
     }
@@ -3780,11 +3807,11 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                             key={rIdx}
                             style={{
                               borderBottom: '1px solid #f3f4f6',
-                              backgroundColor: r.isSelf ? '#fffbebf0' : 'transparent',
+                              backgroundColor: r.isSelf ? '#f5f0ff' : 'transparent',
                               fontWeight: r.isSelf ? 700 : 400
                             }}
                           >
-                            <td style={{ padding: '14px 16px', fontWeight: 700, color: '#111827' }}>{r.rank}</td>
+                            <td style={{ padding: '14px 16px', fontWeight: 700, color: r.isSelf ? '#440099' : '#111827' }}>{r.rank}</td>
                             <td style={{ padding: '14px 16px' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                 <FaviconImage
@@ -3795,7 +3822,14 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                                   size={26}
                                 />
                                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                  <span style={{ color: '#111827', fontWeight: 600 }}>{r.brand}</span>
+                                  <span style={{ color: '#111827', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                    {r.brand}
+                                    {r.isSelf && (
+                                      <span style={{ fontSize: '10px', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', backgroundColor: '#ede9fe', color: '#440099' }}>
+                                        Jouw merk
+                                      </span>
+                                    )}
+                                  </span>
                                   <span style={{ fontSize: '11px', color: '#6b7280' }}>{r.domain}</span>
                                 </div>
                               </div>
@@ -5059,9 +5093,9 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                     </th>
                   )}
                   <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="Het zoekwoord waarop de AI-zoekmachines worden gescand">Keyword</th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="De organische positie in de traditionele Google.nl zoekresultaten">Rank</th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="Percentage van de prompts waarin dit merk door AI-modellen wordt genoemd">Share of Voice</th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="De gemiddelde positie/volgorde waarin het merk wordt genoemd in de AI-antwoorden">Position</th>
+                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="Uw plek op de merkranglijst ten opzichte van concurrenten (op basis van Share of Voice)">Rank</th>
+                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="Percentage van de gemeten AI-antwoorden waarin dit merk wordt genoemd">Share of Voice</th>
+                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="Gemiddelde plek binnen het AI-antwoord op de momenten dat uw merk wordt genoemd (1.0 = altijd als eerste genoemd)">Position</th>
                   <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="Schatting van het aantal maandelijkse zoekopdrachten in Google Nederland">Search Volume</th>
                   <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'help' }} title="De meest genoemde merken in de AI-zoekresultaten voor dit zoekwoord">Top Brands</th>
                   <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', textAlign: 'center', width: '90px', cursor: 'help' }} title="Acties zoals analyseren of archiveren">

@@ -121,12 +121,12 @@ const GLOSSARY_SECTIONS = [
         desc: 'Het aandeel van de gemeten AI-antwoorden waarin uw merk wordt genoemd. Bevelen 3 van de 6 AI-zoekmachines uw bedrijf aan? Dan is uw Share of Voice 50%.'
       },
       {
-        term: 'AI Positie (Position)',
-        desc: 'De plek waarop uw merk in een AI-antwoord wordt genoemd ten opzichte van andere bedrijven (#1 betekent als allereerste aanbevolen). Hoe lager het getal, hoe sterker de aanbeveling.'
+        term: 'Rank ( bijv. #1, #2 )',
+        desc: 'Uw plek op de totale concurrentieranglijst voor een zoekterm, gesorteerd op Share of Voice. Rank #1 betekent dat uw merk van alle concurrenten het vaakst door AI wordt genoemd.'
       },
       {
-        term: 'Google Rank (Rank)',
-        desc: 'Uw organische positie in de klassieke zoekresultaten van Google.nl op de gekoppelde zoekterm (bijv. #3 = derde plek in Google).'
+        term: 'Position ( bijv. 1.0, 2.5 )',
+        desc: 'De gemiddelde plek bínnen een AI-antwoord op de momenten dat uw merk genoemd wordt (1.0 = altijd helemaal bovenaan in de tekst aanbevolen). U kunt bijvoorbeeld Rank #3 staan qua aantal vermeldingen, maar Position 1.0 hebben zodra u wél genoemd wordt.'
       },
       {
         term: 'Search Volume (Zoekvolume)',

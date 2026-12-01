@@ -246,13 +246,13 @@
   </div>
 
   <div class="term-card">
-    <p class="term-title">AI Positie (Position)</p>
-    <p class="term-desc">De volgorde waarin uw bedrijf in het AI-antwoord wordt genoemd ten opzichte van andere merken (#1 = als allereerste aanbevolen). Hoe lager het getal, hoe prominenter uw positie.</p>
+    <p class="term-title">Rank (bijv. #1, #2)</p>
+    <p class="term-desc">Uw plek op de totale merkranglijst ten opzichte van concurrenten voor die zoekterm, gesorteerd op Share of Voice. Rank #1 betekent dat uw bedrijf van alle partijen het vaakst door de AI-zoekmachines wordt genoemd.</p>
   </div>
 
   <div class="term-card">
-    <p class="term-title">Google Rank (Rank)</p>
-    <p class="term-desc">Uw organische positie in de klassieke zoekresultaten van Google.nl op de gekoppelde zoekterm (bijv. #3 = derde plek in Google).</p>
+    <p class="term-title">Position (bijv. 1.0, 2.5)</p>
+    <p class="term-desc">De gemiddelde plek <strong>binnen</strong> een AI-antwoord op de momenten dat uw merk wordt genoemd (1.0 = altijd als allereerste in het antwoord aanbevolen). U kunt dus bijvoorbeeld Rank #3 staan qua totaal aantal vermeldingen, maar wél Position 1.0 hebben wanneer een AI u noemt.</p>
   </div>
 
   <div class="term-card">

@@ -9,10 +9,13 @@ const RELEASES = [
       'Downloadbare Begrippenlijst-PDF in SalesWizard-huisstijl: download met één klik een nette PDF om mee te sturen naar klanten, of kopieer de tekst direct naar je klembord.'
     ],
     verbeterd: [
+      'Zuiverdere Google-zoekresultaten en concurrentiedata: vertekende of generieke bot-resultaten (zoals irrelevante webwarenhuizen) worden nu automatisch uitgefilterd en vervangen door échte Nederlandse zoekresultaten.',
       'De hele applicatie sluit nu aan op de SalesWizard-huisstijl (diep paars en mintgroen) in combinatie met rustige, overzichtelijke witte schermen.',
       'De bovenbalk heeft meer ruimte gekregen en dubbele projectvermeldingen zijn opgeruimd.'
     ],
-    opgelost: []
+    opgelost: [
+      'Opgelost dat bij samengestelde domeinnamen (zoals met "loodgieter" of "parket") ook andere generieke domeinen per ongeluk als eigen merk werden gemarkeerd in de concurrentielijst.'
+    ]
   },
   {
     version: 'v2.6',

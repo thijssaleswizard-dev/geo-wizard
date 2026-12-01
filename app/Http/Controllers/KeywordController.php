@@ -223,12 +223,24 @@ class KeywordController extends Controller
             // Reconcile keyword Share of Voice, Position, and Rank strictly with live (non-simulated) AI mentions
             $competitorsArr = is_array($competitors) ? $competitors : [];
             $selfIdx = null;
-            foreach ($competitorsArr as $cIdx => $cItem) {
-                if (!empty($cItem['isSelf'])) {
+            foreach ($competitorsArr as $cIdx => &$cItemRef) {
+                $cDom = (string) ($cItemRef['domain'] ?? '');
+                $trueSelf = $cDom !== ''
+                    ? \App\Services\AiEngineService::isSelfDomain($cDom, $k->company_key)
+                    : \App\Services\AiEngineService::isSelfBrandName($cItemRef['brand'] ?? '', $k->company_key);
+                if ($trueSelf && $selfIdx === null) {
+                    $cItemRef['isSelf'] = true;
                     $selfIdx = $cIdx;
-                    break;
+                } else {
+                    $cItemRef['isSelf'] = false;
+                    // Restore brand name if a non-self domain was previously overwritten with client brand name
+                    if ($cDom !== '' && \App\Services\AiEngineService::isSelfBrandName($cItemRef['brand'] ?? '', $k->company_key)) {
+                        $domBase = explode('.', preg_replace('#^www\.#i', '', strtolower($cDom)))[0] ?? $cDom;
+                        $cItemRef['brand'] = ucwords(str_replace(['-', '_'], ' ', $domBase));
+                    }
                 }
             }
+            unset($cItemRef);
             $selfItem = $selfIdx !== null ? $competitorsArr[$selfIdx] : null;
 
             if ($kwLiveModelChecks > 0) {

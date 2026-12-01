@@ -46,6 +46,7 @@ return [
     'dataforseo_perplexity_model' => env('DATAFORSEO_PERPLEXITY_MODEL', 'sonar'),
     'dataforseo_claude_model' => env('DATAFORSEO_CLAUDE_MODEL', 'claude-haiku-4-5'),
     'dataforseo_claude_web_search' => (bool) env('DATAFORSEO_CLAUDE_WEB_SEARCH', true),
+    'dataforseo_resolve_poisoned_results' => (bool) env('DATAFORSEO_RESOLVE_POISONED_RESULTS', true),
 
     /*
     |--------------------------------------------------------------------------
