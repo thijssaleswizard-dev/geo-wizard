@@ -2,6 +2,19 @@ import React from 'react';
 
 const RELEASES = [
   {
+    version: 'v2.7',
+    date: '1 december 2026',
+    nieuw: [
+      'Uitgebreide Legenda & Begrippenlijst toegevoegd: bekijk direct in de tool een heldere uitleg van alle termen, scores en statusbolletjes.',
+      'Downloadbare Begrippenlijst-PDF in SalesWizard-huisstijl: download met één klik een nette PDF om mee te sturen naar klanten, of kopieer de tekst direct naar je klembord.'
+    ],
+    verbeterd: [
+      'De hele applicatie sluit nu aan op de SalesWizard-huisstijl (diep paars en mintgroen) in combinatie met rustige, overzichtelijke witte schermen.',
+      'De bovenbalk heeft meer ruimte gekregen en dubbele projectvermeldingen zijn opgeruimd.'
+    ],
+    opgelost: []
+  },
+  {
     version: 'v2.6',
     date: '26 november 2026',
     nieuw: [

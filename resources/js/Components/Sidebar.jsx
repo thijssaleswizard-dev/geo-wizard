@@ -73,7 +73,7 @@ export default function Sidebar({
     ? [
       { id: 'prompt_research', label: 'AI Prompt Research', icon: Compass },
       { id: 'llm_costs', label: 'DataForSEO Kosten', icon: Coins },
-      { id: 'whats_new', label: "What's New", icon: NewReleases, badge: 'v2.6' }
+      { id: 'whats_new', label: "What's New", icon: NewReleases, badge: 'v2.7' }
     ]
     : [];
 
@@ -304,7 +304,7 @@ export default function Sidebar({
               { id: 'client_admin', label: 'Projects', icon: LayoutDashboard },
               { id: 'users', label: 'Gebruikers & Toegang', icon: Users },
               { id: 'llm_costs', label: 'DataForSEO Kosten', icon: Coins },
-              { id: 'whats_new', label: "What's New", icon: NewReleases, badge: 'v2.6' }
+              { id: 'whats_new', label: "What's New", icon: NewReleases, badge: 'v2.7' }
             ].map(nav => {
               const NavIcon = nav.icon;
               const isAct = activeTab === nav.id;
