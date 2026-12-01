@@ -5,11 +5,13 @@ const RELEASES = [
     version: 'v2.7',
     date: '1 december 2026',
     nieuw: [
+      'Duidelijke visuele grafiek bij Nulmeting & resultaten historie: zie zowel per prompt als per zoekterm in één oogopslag het verloop van je AI-zichtbaarheid (%) en gemiddelde AI-positie.',
       'Uitleg-tooltips bij alle begrippen en tabelkolommen: ga met je muis op het ?-icoontje staan bij Keyword, Rank, Share of Voice, Position, Search Volume, Top Brands en Citations voor directe uitleg.',
       'Uitgebreide Legenda & Begrippenlijst toegevoegd: bekijk direct in de tool een heldere uitleg van alle termen, scores en statusbolletjes.',
       'Downloadbare Begrippenlijst-PDF in SalesWizard-huisstijl: download met één klik een nette PDF om mee te sturen naar klanten, of kopieer de tekst direct naar je klembord.'
     ],
     verbeterd: [
+      'Duidelijkere Vermeld-status op prompts: het label toont nu los van elkaar in hoeveel AI-zoekmachines je voorkomt én op welke plek (bijv. "Vermeld · 1/6 AI (Pos. #3)" in plaats van het verwarrende "Vermeld (3)").',
       'Live Nederlandse Google-zoekvolumes gekoppeld: bij zowel nieuwe als bestaande zoektermen wordt nu automatisch het echte maandelijkse zoekvolume in Nederland getoond (of "< 10" bij hele specifieke nichetermen).',
       'Zuiverdere Google-zoekresultaten en concurrentiedata: vertekende of generieke bot-resultaten (zoals irrelevante webwarenhuizen) worden nu automatisch uitgefilterd en vervangen door échte Nederlandse zoekresultaten.',
       'De hele applicatie sluit nu aan op de SalesWizard-huisstijl (diep paars en mintgroen) in combinatie met rustige, overzichtelijke witte schermen en een ruimere bovenbalk.'

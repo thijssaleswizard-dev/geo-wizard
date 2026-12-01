@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
+import { LineChart } from '@mui/x-charts/LineChart';
+import { createTheme, ThemeProvider } from '@mui/material/styles';
 import PromptReport from './PromptReport';
 import {
   ChevronRight, ChevronDown, ChevronUp, Plus, Search, Trash2, Archive, RotateCcw,
@@ -72,6 +74,327 @@ const TermTooltip = ({ label, title, text }) => {
         document.body
       )}
     </span>
+  );
+};
+
+const formatPosShort = (pos) => {
+  if (pos === null || pos === undefined || pos === '' || pos === '-') return null;
+  const cleaned = String(pos).trim().replace(/^#/, '');
+  if (!cleaned || cleaned === '-') return null;
+  return `Pos. #${cleaned}`;
+};
+
+const formatPromptMentionBadge = (item) => {
+  if (!item) return 'Niet vermeld';
+  const isMent = Boolean(item.mentioned ?? item.brand_mentioned ?? (item.status === 'Cited'));
+  if (!isMent) return 'Niet vermeld';
+  const mCount = Number(item.totalMentions || 0);
+  const mTotal = Number(item.totalModels || 0);
+  const aiRatio = mCount > 0 && mTotal > 0 ? `${mCount}/${mTotal} AI` : null;
+  const posTxt = formatPosShort(item.position);
+  if (aiRatio && posTxt) return `Vermeld · ${aiRatio} (${posTxt})`;
+  if (aiRatio) return `Vermeld · ${aiRatio}`;
+  if (posTxt) return `Vermeld (${posTxt})`;
+  return 'Vermeld';
+};
+
+const formatBaselineInline = (baseItem) => {
+  if (!baseItem || !baseItem.mentioned) return 'Niet vermeld';
+  const mCount = Number(baseItem.totalMentions || 0);
+  const mTotal = Number(baseItem.totalModels || 0);
+  const aiRatio = mCount > 0 && mTotal > 0 ? `${mCount}/${mTotal} AI` : null;
+  const posTxt = formatPosShort(baseItem.position);
+  if (aiRatio && posTxt) return `${aiRatio} (${posTxt})`;
+  if (aiRatio) return aiRatio;
+  if (posTxt) return posTxt;
+  return 'Vermeld';
+};
+
+const compactDutchDate = (rawStr) => {
+  if (!rawStr) return '';
+  const s = String(rawStr).trim();
+  if (s.toLowerCase() === 'nulmeting' || s.toLowerCase() === 'actueel') return s;
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const months = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  if (isoMatch) {
+    const mIdx = parseInt(isoMatch[2], 10) - 1;
+    return `${parseInt(isoMatch[3], 10)} ${months[mIdx] || isoMatch[2]}`;
+  }
+  const dmyMatch = s.match(/^(\d{1,2})\s+([A-Za-z]{3})/);
+  if (dmyMatch) {
+    return `${parseInt(dmyMatch[1], 10)} ${dmyMatch[2].toLowerCase()}`;
+  }
+  return s.slice(0, 11);
+};
+
+const muiChartTheme = createTheme({
+  typography: {
+    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+  },
+  palette: {
+    mode: 'light',
+    primary: { main: '#440099' },
+    secondary: { main: '#47ca9b' },
+  },
+});
+
+const NulmetingHistoryChart = ({
+  history = [],
+  mode = 'prompt',
+  currentMetrics = null,
+  title = 'Nulmeting & resultaten historie',
+  actionLabel = null,
+  onActionClick = null,
+  compact = false
+}) => {
+  const rawGradId = useId();
+  const gradId = `sw_area_${rawGradId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  const mapSnapshot = (h, idx, totalLen) => {
+    const isPrompt = mode === 'prompt';
+    const mCount = Number(h?.totalMentions ?? 0);
+    const mTotal = Number(h?.totalModels ?? 0);
+    const mentioned = isPrompt
+      ? Boolean(h?.mentioned || mCount > 0)
+      : Number(h?.sov ?? 0) > 0;
+    let pct = 0;
+    if (isPrompt) {
+      if (h?.overallScore !== undefined && h?.overallScore !== null && !Number.isNaN(Number(h.overallScore))) {
+        pct = Math.max(0, Math.min(100, Math.round(Number(h.overallScore))));
+      } else if (mTotal > 0) {
+        pct = Math.max(0, Math.min(100, Math.round((mCount / mTotal) * 100)));
+      } else {
+        pct = mentioned ? 100 : 0;
+      }
+    } else {
+      pct = Math.max(0, Math.min(100, Math.round(Number(h?.sov ?? 0))));
+    }
+
+    const posTxt = mentioned ? formatPosShort(h?.position) : null;
+    const aiRatio = isPrompt && mTotal > 0 ? `${mCount}/${mTotal} AI` : null;
+    const rankClean = !isPrompt && h?.rank && h.rank !== '-'
+      ? (String(h.rank).startsWith('#') ? String(h.rank) : `#${h.rank}`)
+      : null;
+    const isBase = idx === 0 || Boolean(h?.isBaseline);
+    const stepTitle = isBase ? '0-meting' : (idx === totalLen - 1 ? 'Actueel' : `Meting ${idx + 1}`);
+    const subDate = compactDutchDate(h?.displayDate || h?.date || '');
+
+    return {
+      stepTitle,
+      subDate,
+      fullDate: h?.displayDate || h?.date || stepTitle,
+      isBaseline: isBase,
+      mentioned,
+      pct,
+      posTxt,
+      aiRatio,
+      rankClean
+    };
+  };
+
+  const rawArr = Array.isArray(history) && history.length > 0 ? history : (currentMetrics ? [currentMetrics] : []);
+  const realCount = rawArr.length;
+  let points = rawArr.map((h, i) => mapSnapshot(h, i, rawArr.length));
+
+  if (points.length === 1) {
+    const cur = currentMetrics ? mapSnapshot({ ...currentMetrics, isBaseline: false }, 1, 2) : { ...points[0], isBaseline: false };
+    points = [
+      { ...points[0], stepTitle: '0-meting', isBaseline: true },
+      { ...cur, stepTitle: 'Actueel', subDate: cur.subDate || 'Huidig', isBaseline: false }
+    ];
+  }
+
+  // Ensure every point-scale X label is readable and strictly unique for MUI X Charts
+  const usedLabels = new Set();
+  const xLabels = points.map((pt, idx) => {
+    const base = pt.subDate && pt.subDate.toLowerCase() !== pt.stepTitle.toLowerCase()
+      ? `${pt.stepTitle} (${pt.subDate})`
+      : pt.stepTitle;
+    if (!usedLabels.has(base)) {
+      usedLabels.add(base);
+      return base;
+    }
+    const unique = `${base} #${idx + 1}`;
+    usedLabels.add(unique);
+    return unique;
+  });
+
+  const firstPt = points[0];
+  const lastPt = points[points.length - 1];
+  const pctDelta = (lastPt?.pct ?? 0) - (firstPt?.pct ?? 0);
+
+  const summarizePoint = (pt) => {
+    if (!pt) return '—';
+    const parts = [`${pt.pct}%`];
+    if (pt.aiRatio) parts.push(pt.aiRatio);
+    if (pt.posTxt) parts.push(pt.posTxt);
+    else if (!pt.mentioned) parts.push('Niet vermeld');
+    return parts.join(' · ');
+  };
+
+  return (
+    <ThemeProvider theme={muiChartTheme}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          padding: compact ? '14px 18px 8px' : '18px 22px 10px',
+          backgroundColor: '#ffffff',
+          border: '1px solid #e2e8f0',
+          borderRadius: '12px',
+          boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px'
+        }}
+      >
+        {/* Clean MUI-style Card Header */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <History size={15} style={{ color: '#440099' }} />
+            <span style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
+              {title}
+            </span>
+            <span style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 500 }}>
+              · {realCount} {realCount === 1 ? 'meting' : 'metingen'}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '11.5px' }}>
+            <span style={{
+              padding: '3px 10px',
+              borderRadius: '6px',
+              backgroundColor: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              color: '#475569'
+            }}>
+              0-meting: <strong style={{ color: '#0f172a' }}>{summarizePoint(firstPt)}</strong>
+            </span>
+            <ArrowRight size={13} style={{ color: '#94a3b8' }} />
+            <span style={{
+              padding: '3px 10px',
+              borderRadius: '6px',
+              backgroundColor: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              color: '#475569'
+            }}>
+              Actueel: <strong style={{ color: lastPt?.mentioned ? '#1f7a5c' : '#0f172a' }}>{summarizePoint(lastPt)}</strong>
+            </span>
+            <span style={{
+              fontSize: '11px',
+              fontWeight: 600,
+              padding: '3px 9px',
+              borderRadius: '999px',
+              backgroundColor: pctDelta > 0 ? '#e8f8f2' : (pctDelta < 0 ? '#fef2f2' : '#f1f5f9'),
+              color: pctDelta > 0 ? '#1f7a5c' : (pctDelta < 0 ? '#dc2626' : '#475569')
+            }}>
+              {pctDelta > 0 ? `+${pctDelta}%` : (pctDelta < 0 ? `${pctDelta}%` : 'Stabiel')}
+            </span>
+
+            {actionLabel && onActionClick && (
+              <button
+                type="button"
+                onClick={onActionClick}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#440099',
+                  fontWeight: 600,
+                  fontSize: '11.5px',
+                  cursor: 'pointer',
+                  padding: '0 0 0 4px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px'
+                }}
+              >
+                <span>{actionLabel}</span>
+                <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Official MUI X LineChart */}
+        <div style={{ width: '100%' }}>
+          <LineChart
+            height={compact ? 185 : 225}
+            margin={{ top: 18, right: 28, bottom: 26, left: 42 }}
+            hideLegend={true}
+            grid={{ horizontal: true }}
+            xAxis={[{
+              scaleType: 'point',
+              data: xLabels,
+              tickLabelStyle: {
+                fontSize: 11.5,
+                fontWeight: 500,
+                fill: '#64748b'
+              }
+            }]}
+            yAxis={[{
+              min: 0,
+              max: 100,
+              tickNumber: 5,
+              valueFormatter: (v) => `${v}%`,
+              tickLabelStyle: {
+                fontSize: 11,
+                fill: '#94a3b8'
+              }
+            }]}
+            series={[{
+              id: 'visibility_series',
+              data: points.map((p) => p.pct),
+              label: mode === 'prompt' ? 'AI-zichtbaarheid' : 'Share of Voice',
+              color: '#440099',
+              curve: 'monotoneX',
+              area: true,
+              showMark: true,
+              valueFormatter: (val, ctx) => {
+                const pt = points[ctx?.dataIndex] || {};
+                const parts = [`${val ?? 0}%`];
+                if (pt.aiRatio) parts.push(pt.aiRatio);
+                if (pt.posTxt) parts.push(pt.posTxt);
+                else if (!pt.mentioned) parts.push('Niet vermeld');
+                if (pt.rankClean) parts.push(`Rank ${pt.rankClean}`);
+                return parts.join(' · ');
+              }
+            }]}
+            sx={{
+              width: '100%',
+              '& .MuiAreaElement-root': {
+                fill: `url(#${gradId})`,
+              },
+              '& .MuiLineElement-root': {
+                strokeWidth: 2.5,
+                strokeDasharray: realCount === 1 ? '6 4' : 'none',
+              },
+              '& .MuiMarkElement-root': {
+                fill: '#ffffff',
+                stroke: '#440099',
+                strokeWidth: 2.5,
+                scale: '1.1',
+              },
+              '& .MuiChartsGrid-line': {
+                stroke: '#f1f5f9',
+                strokeDasharray: '4 4',
+              },
+              '& .MuiChartsAxis-line': {
+                stroke: '#e2e8f0',
+              },
+              '& .MuiChartsAxis-tick': {
+                stroke: '#e2e8f0',
+              },
+            }}
+          >
+            <defs>
+              <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#440099" stopOpacity={0.18} />
+                <stop offset="100%" stopColor="#440099" stopOpacity={0.01} />
+              </linearGradient>
+            </defs>
+          </LineChart>
+        </div>
+      </div>
+    </ThemeProvider>
   );
 };
 
@@ -2590,6 +2913,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
         name,
         unavailable,
         mentioned: !unavailable && Boolean(entry?.mentioned),
+        position: (!unavailable && entry?.mentioned && entry?.position && entry.position !== '-') ? entry.position : null,
         brands: unavailable ? 0 : (entry?.brands || 0),
         sources: unavailable ? 0 : (entry?.sources || 0),
         summary: unavailable ? '' : (entry?.summary || ''),
@@ -2746,20 +3070,21 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                       }}
                       title="Open zoekterm details & concurrentierankings"
                       style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        padding: '2px 10px',
-                        borderRadius: '12px',
-                        backgroundColor: '#f3f4f6',
-                        color: '#374151',
-                        border: '1px solid #e5e7eb',
+                        fontSize: '11.5px',
+                        fontWeight: 600,
+                        padding: '2px 9px',
+                        borderRadius: '6px',
+                        backgroundColor: '#f8fafc',
+                        color: '#334155',
+                        border: '1px solid #e2e8f0',
                         cursor: 'pointer',
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '4px'
+                        gap: '5px'
                       }}
                     >
-                      🔍 {kwContext.text}
+                      <Search size={12} style={{ color: '#64748b' }} />
+                      <span>{kwContext.text}</span>
                     </button>
                   ) : (
                     <span style={{
@@ -2864,7 +3189,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                     gap: '6px'
                   }}>
                     <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#47ca9b' }} />
-                    Vermeld {p.position && p.position !== '-' ? `(${p.position})` : ''}
+                    {formatPromptMentionBadge(p)}
                   </span>
                 ) : (
                   <span style={{
@@ -2892,7 +3217,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                   alignItems: 'center',
                   gap: '6px'
                 }}>
-                  <span>0-meting: <strong style={{ color: '#334155', fontWeight: 600 }}>{promptBaseline?.mentioned ? (promptBaseline?.position && promptBaseline.position !== '-' ? promptBaseline.position : 'Vermeld') : '—'}</strong></span>
+                  <span>0-meting: <strong style={{ color: '#334155', fontWeight: 600 }}>{formatBaselineInline(promptBaseline)}</strong></span>
                   <span style={{ color: '#cbd5e1' }}>·</span>
                   <span>{brandsCount} merken</span>
                   <span style={{ color: '#cbd5e1' }}>·</span>
@@ -3019,99 +3344,21 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
         {/* Engine Breakdown Rows + Per-Prompt History */}
         {isOpen && (
           <div style={{ borderTop: '1px solid #e5e7eb', backgroundColor: '#ffffff', padding: '4px 0' }}>
-            {/* Calm Minimalist Nulmeting & Resultaten Historie Strip */}
-            <div style={{
-              margin: '12px 20px',
-              padding: '12px 16px',
-              backgroundColor: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#334155', fontSize: '12px', fontWeight: 600 }}>
-                  <History size={15} style={{ color: '#64748b' }} />
-                  <span>Nulmeting &amp; resultaten historie</span>
-                  <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
-                    ({promptHistory.length} {promptHistory.length === 1 ? 'meting' : 'metingen'})
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11.5px', color: '#475569' }}>
-                  <span>
-                    0-meting:{' '}
-                    <strong style={{ color: '#0f172a', fontWeight: 600 }}>
-                      {promptBaseline?.mentioned
-                        ? `Vermeld (${promptBaseline?.position && promptBaseline.position !== '-' ? promptBaseline.position : `${promptBaseline.totalMentions || 1}/${promptBaseline.totalModels || 6} AI`})`
-                        : 'Niet vermeld'}
-                    </strong>
-                  </span>
-                  <ArrowRight size={13} style={{ color: '#94a3b8' }} />
-                  <span>
-                    Actueel:{' '}
-                    <strong style={{ color: isMentioned ? '#047857' : '#475569', fontWeight: 600 }}>
-                      {isMentioned
-                        ? `Vermeld (${p.position && p.position !== '-' ? p.position : `${p.totalMentions || 1}/${p.totalModels || 6} AI`})`
-                        : 'Niet vermeld'}
-                    </strong>
-                  </span>
-                </div>
-              </div>
-
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                overflowX: 'auto',
-                paddingBottom: '2px'
-              }}>
-                {promptHistory.map((hItem, hIdx) => {
-                  const isBase = hIdx === 0 || !!hItem.isBaseline;
-                  const posLabel = hItem.position && hItem.position !== '-'
-                    ? hItem.position
-                    : (hItem.mentioned ? `${hItem.totalMentions || 1}/${hItem.totalModels || 6} AI` : 'Niet vermeld');
-
-                  return (
-                    <React.Fragment key={hIdx}>
-                      {hIdx > 0 && (
-                        <div style={{ width: '14px', height: '1px', backgroundColor: '#cbd5e1', flexShrink: 0 }} />
-                      )}
-                      <div
-                        title={`${isBase ? '0-meting' : `Meting ${hIdx + 1}`}: ${hItem.displayDate || hItem.date}`}
-                        style={{
-                          flex: '0 0 auto',
-                          padding: '6px 11px',
-                          backgroundColor: '#ffffff',
-                          border: isBase ? '1px solid #cbd5e1' : '1px solid #e2e8f0',
-                          borderRadius: '7px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          fontSize: '11.5px'
-                        }}
-                      >
-                        <span style={{
-                          width: '7px',
-                          height: '7px',
-                          borderRadius: '50%',
-                          backgroundColor: hItem.mentioned ? '#47ca9b' : '#cbd5e1',
-                          flexShrink: 0
-                        }} />
-                        <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-                          <span style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 500 }}>
-                            {isBase ? '0-meting · ' : ''}{formatCompactDate(hItem.displayDate || hItem.date)}
-                          </span>
-                          <span style={{ fontSize: '11.5px', fontWeight: 600, color: hItem.mentioned ? '#0f172a' : '#64748b', fontVariantNumeric: 'tabular-nums' }}>
-                            {posLabel}
-                          </span>
-                        </div>
-                      </div>
-                    </React.Fragment>
-                  );
-                })}
-              </div>
+            {/* Clear Nulmeting & Resultaten Historie Chart */}
+            <div style={{ margin: '12px 20px' }}>
+              <NulmetingHistoryChart
+                history={promptHistory}
+                mode="prompt"
+                compact={true}
+                currentMetrics={{
+                  mentioned: isMentioned,
+                  position: p.position,
+                  totalMentions: p.totalMentions,
+                  totalModels: p.totalModels || enginesList.length || 6,
+                  overallScore: p.overallScore,
+                  displayDate: p.lastUpdated || 'Actueel'
+                }}
+              />
             </div>
 
             {isCrawling && (
@@ -3213,7 +3460,9 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                               gap: '4px'
                             }}>
                               {eng.mentioned && <Check size={13} />}
-                              {eng.mentioned ? 'Vermeld' : 'Niet vermeld'}
+                              {eng.mentioned
+                                ? (eng.position ? `Vermeld (${formatPosShort(eng.position)})` : 'Vermeld')
+                                : 'Niet vermeld'}
                             </span>
                             <span style={{ color: '#cbd5e1' }}>·</span>
                             <span style={{ fontSize: '11.5px', color: '#64748b' }}>
@@ -3634,7 +3883,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
             return [
               { id: 'rankings', label: 'Rankings & Historie' },
               { id: 'nulmeting', label: 'Nulmeting' },
-              { id: 'prompts', label: kwCrawlingCount > 0 ? `Prompts (${(kw.prompts || []).length}) ⏳ (${kwCrawlingCount} bezig...)` : `Prompts (${(kw.prompts || []).length})` },
+              { id: 'prompts', label: kwCrawlingCount > 0 ? `Prompts (${(kw.prompts || []).length}) · ${kwCrawlingCount} bezig` : `Prompts (${(kw.prompts || []).length})` },
               { id: 'sources', label: 'Sources' }
             ];
           })().map(t => (
@@ -3708,93 +3957,20 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                 }];
 
               return (
-                <div style={{
-                  padding: '14px 18px',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '10px',
-                  backgroundColor: '#f8fafc',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12.5px', fontWeight: 600, color: '#334155' }}>
-                      <History size={15} style={{ color: '#64748b' }} />
-                      <span>Positie &amp; Share of Voice historie</span>
-                      <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
-                        ({rawHistory.length} {rawHistory.length === 1 ? 'meetpunt' : 'meetpunten'})
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setDetailTab('nulmeting')}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: '#475569',
-                        fontWeight: 600,
-                        fontSize: '11.5px',
-                        cursor: 'pointer',
-                        padding: 0,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
-                    >
-                      <span>Nulmeting overzicht</span>
-                      <ArrowRight size={13} />
-                    </button>
-                  </div>
-
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    overflowX: 'auto',
-                    paddingBottom: '2px'
-                  }}>
-                    {rawHistory.map((item, i) => {
-                      const isFirst = i === 0 || !!item.isBaseline;
-                      const itemSov = Number(item.sov ?? 0);
-
-                      return (
-                        <React.Fragment key={i}>
-                          {i > 0 && (
-                            <div style={{ width: '16px', height: '1px', backgroundColor: '#cbd5e1', flexShrink: 0 }} />
-                          )}
-                          <div
-                            title={`${isFirst ? '0-meting' : `Meting ${i + 1}`}: ${item.displayDate || item.date}`}
-                            style={{
-                              flex: '0 0 auto',
-                              minWidth: '125px',
-                              padding: '8px 12px',
-                              backgroundColor: '#ffffff',
-                              border: '1px solid #e2e8f0',
-                              borderRadius: '8px',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: '4px'
-                            }}
-                          >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '10.5px', color: '#64748b' }}>
-                              <span>{formatCompactDate(item.displayDate || item.date)}</span>
-                              {isFirst && <span style={{ fontWeight: 600, color: '#475569' }}>0-meting</span>}
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
-                              <span style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
-                                {item.position && item.position !== '-' ? item.position : '—'}
-                              </span>
-                              <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#475569', fontVariantNumeric: 'tabular-nums' }}>
-                                {itemSov}% SOV
-                              </span>
-                            </div>
-                          </div>
-                        </React.Fragment>
-                      );
-                    })}
-                  </div>
-                </div>
+                <NulmetingHistoryChart
+                  history={rawHistory}
+                  mode="keyword"
+                  compact={false}
+                  title="Nulmeting & resultaten historie (Share of Voice & AI Positie)"
+                  actionLabel="Nulmeting overzicht"
+                  onActionClick={() => setDetailTab('nulmeting')}
+                  currentMetrics={{
+                    sov: typeof kw.sov === 'number' ? kw.sov : 0,
+                    position: kw.position,
+                    rank: kw.rank,
+                    displayDate: kw.last_updated || 'Actueel'
+                  }}
+                />
               );
             })()}
 
@@ -4091,7 +4267,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                             </div>
                           </div>
                           <div>
-                            <div style={{ fontSize: '11px', color: '#64748b' }}>Google Rank</div>
+                            <div style={{ fontSize: '11px', color: '#64748b' }}>Merkranglijst (Rank)</div>
                             <div style={{ fontSize: '20px', fontWeight: 700, color: '#475569', marginTop: '2px' }}>
                               {baselinePoint?.rank || kw.rank || '—'}
                             </div>
@@ -4141,7 +4317,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                             </div>
                           </div>
                           <div>
-                            <div style={{ fontSize: '11px', color: '#64748b' }}>Google Rank</div>
+                            <div style={{ fontSize: '11px', color: '#64748b' }}>Merkranglijst (Rank)</div>
                             <div style={{ fontSize: '20px', fontWeight: 700, color: '#475569', marginTop: '2px' }}>
                               {kw.rank || latestPoint?.rank || '—'}
                             </div>
@@ -4150,39 +4326,19 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                       </div>
                     </div>
 
-                    {/* Calm Horizontal Measurement Strip */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflowX: 'auto', paddingTop: '4px' }}>
-                      {rawHistory.map((item, i) => {
-                        const isFirst = i === 0 || !!item.isBaseline;
-                        const itemSov = Number(item.sov ?? 0);
-                        return (
-                          <React.Fragment key={i}>
-                            {i > 0 && <div style={{ width: '16px', height: '1px', backgroundColor: '#cbd5e1', flexShrink: 0 }} />}
-                            <div style={{
-                              flex: '0 0 auto',
-                              padding: '7px 12px',
-                              borderRadius: '8px',
-                              backgroundColor: '#f8fafc',
-                              border: '1px solid #e2e8f0',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '10px',
-                              fontSize: '12px'
-                            }}>
-                              <span style={{ color: '#64748b', fontSize: '11px' }}>
-                                {isFirst ? '0-meting · ' : ''}{formatCompactDate(item.displayDate || item.date)}
-                              </span>
-                              <span style={{ fontWeight: 600, color: '#0f172a' }}>
-                                {item.position && item.position !== '-' ? item.position : '—'}
-                              </span>
-                              <span style={{ color: '#64748b', fontSize: '11px' }}>
-                                {itemSov}% SOV
-                              </span>
-                            </div>
-                          </React.Fragment>
-                        );
-                      })}
-                    </div>
+                    {/* Clear Visual History Chart inside Nulmeting Tab */}
+                    <NulmetingHistoryChart
+                      history={rawHistory}
+                      mode="keyword"
+                      compact={false}
+                      title="Nulmeting & resultaten historie grafiek"
+                      currentMetrics={{
+                        sov: currSov,
+                        position: kw.position || latestPoint?.position,
+                        rank: kw.rank || latestPoint?.rank,
+                        displayDate: kw.last_updated || 'Actueel'
+                      }}
+                    />
                   </div>
 
                   {/* Calm Prompts Comparison Table */}
@@ -4212,8 +4368,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                         <thead>
                           <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', fontSize: '11.5px', color: '#64748b' }}>
                             <th style={{ padding: '10px 18px', fontWeight: 600 }}>Prompt</th>
-                            <th style={{ padding: '10px 18px', fontWeight: 600, width: '160px' }}>0-meting</th>
-                            <th style={{ padding: '10px 18px', fontWeight: 600, width: '160px' }}>Actueel</th>
+                            <th style={{ padding: '10px 18px', fontWeight: 600, width: '185px' }}>0-meting</th>
+                            <th style={{ padding: '10px 18px', fontWeight: 600, width: '185px' }}>Actueel</th>
                             <th style={{ padding: '10px 18px', fontWeight: 600, width: '130px' }}>Verloop</th>
                           </tr>
                         </thead>
@@ -4243,10 +4399,10 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                                   {p.text}
                                 </td>
                                 <td style={{ padding: '12px 18px', color: baseMentioned ? '#334155' : '#94a3b8', fontSize: '12.5px' }}>
-                                  {baseMentioned ? `Vermeld (${pBase?.position || '#1'})` : 'Niet vermeld'}
+                                  {formatPromptMentionBadge(pBase)}
                                 </td>
                                 <td style={{ padding: '12px 18px', color: currMentioned ? '#047857' : '#64748b', fontWeight: currMentioned ? 600 : 400, fontSize: '12.5px' }}>
-                                  {currMentioned ? `Vermeld (${p.position && p.position !== '-' ? p.position : 'AI'})` : 'Niet vermeld'}
+                                  {formatPromptMentionBadge(p)}
                                 </td>
                                 <td style={{ padding: '12px 18px', fontSize: '12px', fontWeight: 600, color: deltaColor }}>
                                   {deltaText}
