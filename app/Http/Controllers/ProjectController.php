@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Models\Prompt;
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\UserInvitationNotification;
 use App\Services\AiEngineService;
 use App\Services\GeoLog;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 
 class ProjectController extends Controller
 {
@@ -161,7 +164,8 @@ class ProjectController extends Controller
         $company = trim($request->input('company', ''));
         $name = trim($request->input('name', ''));
         $email = strtolower(trim($request->input('email', '')));
-        $password = $request->input('password');
+        $password = (string) $request->input('password', '');
+        $sendInvite = $request->boolean('send_invite');
         $subscription = $request->input('subscription', 'AI Pro');
         $keywords = $request->input('keywords');
         $generateAiPrompts = $request->has('generate_ai_prompts')
@@ -171,6 +175,16 @@ class ProjectController extends Controller
 
         if (empty($company) || empty($name) || empty($email)) {
             return response()->json(['error' => 'Bedrijfsnaam, klantnaam en e-mailadres zijn verplicht.'], 400);
+        }
+
+        if ($password !== '' && strlen($password) < 6) {
+            return response()->json(['error' => 'Het wachtwoord moet uit minimaal 6 tekens bestaan.'], 400);
+        }
+
+        if (($password !== '' || $sendInvite) && User::whereRaw('LOWER(email) = ?', [$email])->whereIn('role', ['admin', 'medewerker'])->exists()) {
+            return response()->json([
+                'error' => 'Dit e-mailadres is al gekoppeld aan een Saleswizard medewerker- of beheerdersaccount. Gebruik het e-mailadres van de klant voor een klantlogin.',
+            ], 400);
         }
 
         if (Project::whereRaw('LOWER(company) = ?', [strtolower($company)])->exists()) {
@@ -240,12 +254,17 @@ class ProjectController extends Controller
         ]);
 
         $userId = null;
-        if (!empty($password)) {
+        $targetUser = null;
+        $inviteSent = false;
+        $inviteError = null;
+
+        if ($password !== '') {
             $klantRole = Role::firstOrCreate(['name' => 'klant']);
-            $user = User::updateOrCreate(
+            $targetUser = User::updateOrCreate(
                 ['email' => $email],
                 [
                     'name' => $name,
+                    'email_verified_at' => now(),
                     'password' => Hash::make($password),
                     'role_id' => $klantRole->id,
                     'role' => 'klant',
@@ -255,9 +274,29 @@ class ProjectController extends Controller
                     'payment_status' => 'paid',
                 ]
             );
-            $userId = $user->id;
+            $userId = $targetUser->id;
+        } elseif ($sendInvite) {
+            $klantRole = Role::firstOrCreate(['name' => 'klant']);
+            $existingUser = User::whereRaw('LOWER(email) = ?', [$email])->first();
+            if ($existingUser) {
+                $targetUser = $existingUser;
+            } else {
+                $targetUser = User::create([
+                    'name' => $name,
+                    'email' => $email,
+                    'email_verified_at' => null,
+                    'password' => Hash::make(Str::random(40)),
+                    'role_id' => $klantRole->id,
+                    'role' => 'klant',
+                    'company_name' => $company,
+                    'subscription' => $subscription,
+                    'addon_prompts' => 0,
+                    'payment_status' => 'paid',
+                ]);
+            }
+            $userId = $targetUser->id;
         } else {
-            $existingUser = User::where('email', $email)->first();
+            $existingUser = User::whereRaw('LOWER(email) = ?', [$email])->where('role', 'klant')->first();
             if ($existingUser) {
                 $userId = $existingUser->id;
             }
@@ -265,6 +304,28 @@ class ProjectController extends Controller
 
         if ($userId) {
             $project->users()->syncWithoutDetaching([$userId]);
+        }
+
+        if ($sendInvite && $targetUser) {
+            try {
+                $callerId = $request->user()?->id ?? $request->input('userId');
+                $caller = $callerId ? User::find((int) $callerId) : null;
+                $token = Password::broker('invitations')->createToken($targetUser);
+                $projectNames = $targetUser->projects()->pluck('company')->all();
+                if (empty($projectNames)) {
+                    $projectNames = [$project->company];
+                }
+                $targetUser->notify(new UserInvitationNotification(
+                    $token,
+                    $caller?->name,
+                    'klant',
+                    $projectNames
+                ));
+                $inviteSent = true;
+            } catch (\Throwable $e) {
+                Log::error('Fout bij versturen klant-uitnodiging bij project creatie: ' . $e->getMessage());
+                $inviteError = 'Project aangemaakt, maar de uitnodigingsmail kon niet worden verzonden.';
+            }
         }
 
         if ($willProcessPrompts) {
@@ -275,6 +336,8 @@ class ProjectController extends Controller
 
         return response()->json([
             'success' => true,
+            'invite_sent' => $inviteSent,
+            'invite_error' => $inviteError,
             'client' => [
                 'id' => $project->id,
                 'company' => $project->company,
@@ -429,11 +492,22 @@ class ProjectController extends Controller
         $name = trim($request->input('name', ''));
         $email = strtolower(trim($request->input('email', '')));
         $subscription = $request->input('subscription');
-        $password = $request->input('password');
+        $password = (string) $request->input('password', '');
+        $sendInvite = $request->boolean('send_invite');
         $companyInput = trim($request->input('company', ''));
 
         if (empty($name) || empty($email)) {
             return response()->json(['error' => 'Contactpersoon en e-mailadres zijn verplicht.'], 400);
+        }
+
+        if ($password !== '' && strlen($password) < 6) {
+            return response()->json(['error' => 'Het wachtwoord moet uit minimaal 6 tekens bestaan.'], 400);
+        }
+
+        if (($password !== '' || $sendInvite) && User::whereRaw('LOWER(email) = ?', [$email])->whereIn('role', ['admin', 'medewerker'])->exists()) {
+            return response()->json([
+                'error' => 'Dit e-mailadres is al gekoppeld aan een Saleswizard medewerker- of beheerdersaccount. Gebruik het e-mailadres van de klant voor een klantlogin.',
+            ], 400);
         }
 
         $project = Project::find($id);
@@ -486,12 +560,17 @@ class ProjectController extends Controller
             }
         }
 
-        if (!empty($password)) {
+        $inviteSent = false;
+        $inviteError = null;
+        $targetUser = null;
+
+        if ($password !== '') {
             $klantRole = Role::firstOrCreate(['name' => 'klant']);
-            $user = User::updateOrCreate(
+            $targetUser = User::updateOrCreate(
                 ['email' => $email],
                 [
                     'name' => $name,
+                    'email_verified_at' => now(),
                     'password' => Hash::make($password),
                     'role_id' => $klantRole->id,
                     'role' => 'klant',
@@ -500,9 +579,34 @@ class ProjectController extends Controller
                     'payment_status' => 'paid',
                 ]
             );
-            $project->users()->syncWithoutDetaching([$user->id]);
+            $project->users()->syncWithoutDetaching([$targetUser->id]);
+        } elseif ($sendInvite) {
+            $klantRole = Role::firstOrCreate(['name' => 'klant']);
+            $existingUser = User::whereRaw('LOWER(email) = ?', [$email])->first();
+            if ($existingUser) {
+                $existingUser->update([
+                    'name' => $name,
+                    'company_name' => $company,
+                    'subscription' => $newSubscription,
+                ]);
+                $targetUser = $existingUser;
+            } else {
+                $targetUser = User::create([
+                    'name' => $name,
+                    'email' => $email,
+                    'email_verified_at' => null,
+                    'password' => Hash::make(Str::random(40)),
+                    'role_id' => $klantRole->id,
+                    'role' => 'klant',
+                    'company_name' => $company,
+                    'subscription' => $newSubscription,
+                    'addon_prompts' => 0,
+                    'payment_status' => 'paid',
+                ]);
+            }
+            $project->users()->syncWithoutDetaching([$targetUser->id]);
         } elseif (!empty($oldEmail)) {
-            User::where('email', $oldEmail)->update([
+            User::where('email', $oldEmail)->where('role', 'klant')->update([
                 'name' => $name,
                 'email' => $email,
                 'company_name' => $company,
@@ -510,9 +614,35 @@ class ProjectController extends Controller
             ]);
         }
 
+        if ($sendInvite && $targetUser) {
+            try {
+                $callerId = $request->user()?->id ?? $request->input('userId');
+                $caller = $callerId ? User::find((int) $callerId) : null;
+                $token = Password::broker('invitations')->createToken($targetUser);
+                $projectNames = $targetUser->projects()->pluck('company')->all();
+                if (empty($projectNames)) {
+                    $projectNames = [$project->company];
+                }
+                $targetUser->notify(new UserInvitationNotification(
+                    $token,
+                    $caller?->name,
+                    'klant',
+                    $projectNames
+                ));
+                $inviteSent = true;
+            } catch (\Throwable $e) {
+                Log::error('Fout bij versturen klant-uitnodiging bij project update: ' . $e->getMessage());
+                $inviteError = 'Project bijgewerkt, maar de uitnodigingsmail kon niet worden verzonden.';
+            }
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'Project succesvol bijgewerkt.',
+            'invite_sent' => $inviteSent,
+            'invite_error' => $inviteError,
+            'message' => $sendInvite && $inviteSent
+                ? "Project bijgewerkt en uitnodigingsmail verstuurd naar {$email}."
+                : 'Project succesvol bijgewerkt.',
             'client' => [
                 'id' => $project->id,
                 'company' => $project->company,

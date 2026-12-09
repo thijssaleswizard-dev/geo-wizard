@@ -16,11 +16,14 @@ use Illuminate\Support\Facades\Route;
 // Auth Routes
 Route::post('/auth/login', [AuthApiController::class, 'login']);
 Route::post('/auth/register', [AuthApiController::class, 'register']);
+Route::post('/auth/forgot-password', [AuthApiController::class, 'forgotPassword']);
+Route::post('/auth/reset-password', [AuthApiController::class, 'resetPassword']);
 
 // Users & Roles Management Routes (Staff/Admin only)
 Route::get('/users', [UserController::class, 'index']);
 Route::post('/users', [UserController::class, 'store']);
 Route::put('/users/{id}', [UserController::class, 'update']);
+Route::post('/users/{id}/invite', [UserController::class, 'sendInvite']);
 Route::delete('/users/{id}', [UserController::class, 'destroy']);
 
 // Projects Routes

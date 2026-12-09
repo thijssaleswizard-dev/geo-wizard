@@ -48,6 +48,9 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
     } else if (params.get('payment_success') === 'true') {
       alert('Betaling succesvol ontvangen! U kunt nu inloggen.');
       window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (params.get('forgot') === '1' || params.get('password_reset') === 'success') {
+      setCurrentUser(null);
+      localStorage.removeItem('geo_wizard_user');
     }
   }, []);
 

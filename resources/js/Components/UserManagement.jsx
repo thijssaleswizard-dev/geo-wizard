@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Users, UserPlus, Shield, Building2, Mail, Lock, Search,
-  Edit2, Trash2, X, Check, Loader2, LockKeyhole, ExternalLink, Globe
+  Edit2, Trash2, X, Check, Loader2, LockKeyhole, ExternalLink, Globe, Send
 } from 'lucide-react';
 
 export default function UserManagement({ currentUser, clients = [], onSelectClient }) {
@@ -11,6 +11,8 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
   const [roleFilter, setRoleFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [bannerMsg, setBannerMsg] = useState(null);
+  const [bannerType, setBannerType] = useState('success');
+  const [invitingUserId, setInvitingUserId] = useState(null);
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -21,6 +23,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordMode, setPasswordMode] = useState('invite'); // 'invite' | 'manual' | 'keep'
   const [role, setRole] = useState('medewerker');
   const [selectedProjectIds, setSelectedProjectIds] = useState([]);
   const [projectSearch, setProjectSearch] = useState('');
@@ -53,13 +56,20 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
     fetchUsers();
   }, []);
 
+  const showBanner = (msg, type = 'success') => {
+    setBannerMsg(msg);
+    setBannerType(type);
+    setTimeout(() => setBannerMsg(null), 6500);
+  };
+
   const openCreateModal = (defaultRole = 'medewerker') => {
     setEditingUser(null);
     setName('');
     setEmail('');
     setPassword('');
+    setPasswordMode('invite');
     setRole(defaultRole);
-    setSelectedProjectIds(defaultRole === 'klant' && projects.length > 0 ? [projects[0].id] : []);
+    setSelectedProjectIds([]);
     setProjectSearch('');
     setFormError('');
     setModalOpen(true);
@@ -70,6 +80,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
     setName(u.name || '');
     setEmail(u.email || '');
     setPassword('');
+    setPasswordMode('keep');
     setRole(u.role || 'klant');
     setSelectedProjectIds(Array.isArray(u.project_ids) ? u.project_ids : (u.projects || []).map(p => p.id));
     setProjectSearch('');
@@ -94,12 +105,8 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
       setFormError('Vul zowel een naam als een e-mailadres in.');
       return;
     }
-    if (!editingUser && password.length < 6) {
+    if (passwordMode === 'manual' && password.length < 6) {
       setFormError('Kies een wachtwoord van minimaal 6 tekens.');
-      return;
-    }
-    if (editingUser && password.length > 0 && password.length < 6) {
-      setFormError('Een nieuw wachtwoord moet uit minimaal 6 tekens bestaan.');
       return;
     }
     if (role === 'klant' && selectedProjectIds.length === 0) {
@@ -111,6 +118,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
     try {
       const url = editingUser ? `/api/users/${editingUser.id}` : '/api/users';
       const method = editingUser ? 'PUT' : 'POST';
+      const sendInvite = passwordMode === 'invite';
 
       const res = await fetch(url, {
         method,
@@ -118,11 +126,12 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
-          password,
+          password: passwordMode === 'manual' ? password : '',
+          send_invite: sendInvite,
           role,
           project_ids: role === 'klant' ? selectedProjectIds : [],
           userId: currentUser?.id,
-           callerRole: currentUser?.role
+          callerRole: currentUser?.role
         })
       });
       const data = await res.json();
@@ -139,13 +148,44 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
       }
 
       setModalOpen(false);
-      setBannerMsg(data.message || 'Gebruiker succesvol opgeslagen.');
-      setTimeout(() => setBannerMsg(null), 5000);
+      if (data.invite_error) {
+        showBanner(`${data.message} (${data.invite_error})`, 'warning');
+      } else {
+        showBanner(data.message || 'Gebruiker succesvol opgeslagen.', 'success');
+      }
     } catch (err) {
       console.error(err);
       setFormError('Kan geen verbinding maken met de server.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendInvite = async (u) => {
+    setInvitingUserId(u.id);
+    try {
+      const res = await fetch(`/api/users/${u.id}/invite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          userId: currentUser?.id,
+          callerRole: currentUser?.role
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (data.user) {
+          setUsers(prev => prev.map(item => item.id === data.user.id ? data.user : item));
+        }
+        showBanner(data.message || `Uitnodigingsmail verstuurd naar ${u.email}.`, 'success');
+      } else {
+        showBanner(data.error || 'Versturen van uitnodigingsmail mislukt.', 'warning');
+      }
+    } catch (err) {
+      console.error(err);
+      showBanner('Kan geen verbinding maken met de server.', 'warning');
+    } finally {
+      setInvitingUserId(null);
     }
   };
 
@@ -164,8 +204,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
       const data = await res.json();
       if (res.ok && data.success) {
         setUsers(prev => prev.filter(item => item.id !== u.id));
-        setBannerMsg(data.message || 'Gebruiker verwijderd.');
-        setTimeout(() => setBannerMsg(null), 5000);
+        showBanner(data.message || 'Gebruiker verwijderd.', 'success');
       } else {
         alert(data.error || 'Verwijderen mislukt.');
       }
@@ -268,17 +307,17 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
           <div style={{
             padding: '12px 18px',
             borderRadius: '10px',
-            backgroundColor: '#f0fdf4',
-            border: '1px solid #86efac',
-            color: '#15803d',
+            backgroundColor: bannerType === 'warning' ? '#fffbeb' : '#f0fdf4',
+            border: bannerType === 'warning' ? '1px solid #fde68a' : '1px solid #86efac',
+            color: bannerType === 'warning' ? '#92400e' : '#15803d',
             fontSize: '13px',
             fontWeight: 700,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between'
           }}>
-            <span>✓ {bannerMsg}</span>
-            <button type="button" onClick={() => setBannerMsg(null)} style={{ background: 'none', border: 'none', color: '#15803d', cursor: 'pointer' }}>
+            <span>{bannerType === 'warning' ? '⚠ ' : '✓ '}{bannerMsg}</span>
+            <button type="button" onClick={() => setBannerMsg(null)} style={{ background: 'none', border: 'none', color: bannerType === 'warning' ? '#92400e' : '#15803d', cursor: 'pointer' }}>
               <X size={15} />
             </button>
           </div>
@@ -406,11 +445,16 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
                               {(u.name || u.email || 'U')[0].toUpperCase()}
                             </div>
                             <div>
-                              <div style={{ fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <div style={{ fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                 {u.name}
                                 {isSelf && (
                                   <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '6px', backgroundColor: '#f1f5f9', color: '#475569', fontWeight: 600 }}>
                                     Jij
+                                  </span>
+                                )}
+                                {u.invitation_pending && (
+                                  <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '6px', backgroundColor: '#f5f0ff', border: '1px solid #e4d9f7', color: '#440099', fontWeight: 700 }}>
+                                    Uitnodiging verstuurd
                                   </span>
                                 )}
                               </div>
@@ -509,6 +553,28 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
 
                         <td style={{ padding: '14px 18px', textAlign: 'right' }}>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleResendInvite(u)}
+                              disabled={invitingUserId === u.id}
+                              title="Stuur uitnodigingsmail zodat gebruiker zelf wachtwoord kan instellen"
+                              style={{
+                                padding: '6px 10px',
+                                borderRadius: '6px',
+                                border: '1px solid #e5e7eb',
+                                backgroundColor: '#ffffff',
+                                color: '#440099',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                cursor: invitingUserId === u.id ? 'wait' : 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px'
+                              }}
+                            >
+                              {invitingUserId === u.id ? <Loader2 size={12} className="spin" /> : <Send size={12} />}
+                              Uitnodigen
+                            </button>
                             <button
                               type="button"
                               onClick={() => openEditModal(u)}
@@ -620,9 +686,6 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
                         type="button"
                         onClick={() => {
                           setRole(rOpt.id);
-                          if (rOpt.id === 'klant' && selectedProjectIds.length === 0 && projects.length > 0) {
-                            setSelectedProjectIds([projects[0].id]);
-                          }
                         }}
                         style={{
                           padding: '10px 12px',
@@ -679,22 +742,121 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
                 </div>
               </div>
 
-              {/* Password */}
+              {/* Password / Invitation Option */}
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '5px' }}>
-                  {editingUser ? 'Nieuw wachtwoord instellen (optioneel)' : 'Wachtwoord (minimaal 6 tekens)'}
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '8px' }}>
+                  Wachtwoord &amp; Uitnodiging
                 </label>
-                <div style={{ position: 'relative' }}>
-                  <Lock size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
-                  <input
-                    type="password"
-                    required={!editingUser}
-                    placeholder={editingUser ? 'Laat leeg om huidig wachtwoord te behouden' : 'Kies een veilig wachtwoord'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    style={{ width: '100%', padding: '9px 12px 9px 32px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '13px' }}
-                  />
+
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: editingUser ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)',
+                  gap: '8px',
+                  marginBottom: '10px'
+                }}>
+                  {editingUser && (
+                    <button
+                      type="button"
+                      onClick={() => { setPasswordMode('keep'); setPassword(''); }}
+                      style={{
+                        padding: '9px 10px',
+                        borderRadius: '8px',
+                        border: passwordMode === 'keep' ? '1.5px solid #18181b' : '1px solid #e5e7eb',
+                        backgroundColor: passwordMode === 'keep' ? '#f8fafc' : '#ffffff',
+                        textAlign: 'left',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <div style={{ fontSize: '12px', fontWeight: 700, color: '#0f172a', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span>Ongewijzigd</span>
+                        {passwordMode === 'keep' && <Check size={13} color="#18181b" />}
+                      </div>
+                      <div style={{ fontSize: '10.5px', color: '#6b7280', marginTop: '2px', lineHeight: 1.3 }}>
+                        Huidig wachtwoord behouden
+                      </div>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => { setPasswordMode('invite'); setPassword(''); }}
+                    style={{
+                      padding: '9px 10px',
+                      borderRadius: '8px',
+                      border: passwordMode === 'invite' ? '1.5px solid #440099' : '1px solid #e5e7eb',
+                      backgroundColor: passwordMode === 'invite' ? '#faf5ff' : '#ffffff',
+                      textAlign: 'left',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: passwordMode === 'invite' ? '#440099' : '#0f172a', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <Send size={12} /> Uitnodigingsmail
+                      </span>
+                      {passwordMode === 'invite' && <Check size={13} color="#440099" />}
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#6b7280', marginTop: '2px', lineHeight: 1.3 }}>
+                      Zelf wachtwoord laten instellen via e-mail
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPasswordMode('manual')}
+                    style={{
+                      padding: '9px 10px',
+                      borderRadius: '8px',
+                      border: passwordMode === 'manual' ? '1.5px solid #18181b' : '1px solid #e5e7eb',
+                      backgroundColor: passwordMode === 'manual' ? '#f8fafc' : '#ffffff',
+                      textAlign: 'left',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#0f172a', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <Lock size={12} /> Zelf invullen
+                      </span>
+                      {passwordMode === 'manual' && <Check size={13} color="#18181b" />}
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#6b7280', marginTop: '2px', lineHeight: 1.3 }}>
+                      Handmatig een wachtwoord kiezen
+                    </div>
+                  </button>
                 </div>
+
+                {passwordMode === 'invite' && (
+                  <div style={{
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    backgroundColor: '#faf5ff',
+                    border: '1px solid #e9d5ff',
+                    color: '#581c87',
+                    fontSize: '11.5px',
+                    lineHeight: 1.45,
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '8px'
+                  }}>
+                    <Mail size={14} style={{ color: '#440099', flexShrink: 0, marginTop: '2px' }} />
+                    <span>
+                      De {role === 'klant' ? 'klant' : 'medewerker'} ontvangt direct een uitnodigingsmail op <strong>{email.trim() || 'het opgegeven e-mailadres'}</strong> met een persoonlijke link (7 dagen geldig) om zelf een wachtwoord te kiezen.
+                    </span>
+                  </div>
+                )}
+
+                {passwordMode === 'manual' && (
+                  <div style={{ position: 'relative' }}>
+                    <Lock size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
+                    <input
+                      type="password"
+                      required
+                      placeholder="Kies een wachtwoord (minimaal 6 tekens)"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      style={{ width: '100%', padding: '9px 12px 9px 32px', borderRadius: '8px', border: '1px solid #d1d5db', fontSize: '13px' }}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Project Assignment (Strictly for Klant!) */}
@@ -827,7 +989,9 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
                   }}
                 >
                   {submitting && <Loader2 size={14} className="spin" />}
-                  {editingUser ? 'Wijzigingen opslaan' : 'Gebruiker aanmaken'}
+                  {editingUser
+                    ? (passwordMode === 'invite' ? 'Opslaan & uitnodiging sturen' : 'Wijzigingen opslaan')
+                    : (passwordMode === 'invite' ? 'Aanmaken & uitnodiging sturen' : 'Gebruiker aanmaken')}
                 </button>
               </div>
             </form>

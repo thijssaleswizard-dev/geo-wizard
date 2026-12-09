@@ -1,19 +1,74 @@
-import React, { useState } from 'react';
-import { User, Lock, ArrowRight, Loader2, Building, Mail, Sparkles, Check } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { User, Lock, ArrowRight, ArrowLeft, Loader2, Building, Mail, Sparkles, Check, CheckCircle } from 'lucide-react';
 
-export default function Login({ onLogin }) {
-  const [isRegister, setIsRegister] = useState(false);
+export default function Login({ onLogin, initialMode = 'login', initialStatus = '' }) {
+  const [mode, setMode] = useState(initialMode === 'forgot' ? 'forgot' : (initialMode === 'register' ? 'register' : 'login'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [selectedPackage, setSelectedPackage] = useState('pro');
   const [error, setError] = useState('');
+  const [statusMsg, setStatusMsg] = useState(initialStatus || '');
   const [loading, setLoading] = useState(false);
+
+  const isRegister = mode === 'register';
+  const isForgot = mode === 'forgot';
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('password_reset') === 'success') {
+      setStatusMsg('Uw wachtwoord is succesvol ingesteld. U kunt nu inloggen.');
+      if (params.get('email')) {
+        setEmail(params.get('email'));
+      }
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (params.get('forgot') === '1') {
+      setMode('forgot');
+    }
+  }, []);
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setError('');
+    setStatusMsg('');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setStatusMsg('');
+
+    if (isForgot) {
+      if (!email.trim()) {
+        setError('Vul alstublieft uw e-mailadres in.');
+        return;
+      }
+      setLoading(true);
+      try {
+        const response = await fetch('/api/auth/forgot-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ email: email.trim() })
+        });
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          setError(data.error || 'Kon geen herstelmail versturen.');
+          setLoading(false);
+          return;
+        }
+
+        setStatusMsg(data.message || 'Als dit e-mailadres bekend is, ontvangt u binnen enkele minuten een herstellink.');
+        setLoading(false);
+      } catch (err) {
+        console.error('Forgot password network error:', err);
+        setError('Kan geen verbinding maken met de server. Probeer het later opnieuw.');
+        setLoading(false);
+      }
+      return;
+    }
 
     if (isRegister) {
       if (!email || !password || !username || !companyName) {
@@ -44,7 +99,6 @@ export default function Login({ onLogin }) {
         }
 
         setLoading(false);
-        // Stuur de gebruiker door naar Mollie checkout (simulatie of echt)
         window.location.href = data.checkoutUrl;
       } catch (err) {
         console.error('Registration network error:', err);
@@ -68,7 +122,6 @@ export default function Login({ onLogin }) {
         const data = await response.json();
 
         if (response.status === 402 && data.needs_payment) {
-          // Betaling moet nog afgerond worden, stuur door naar checkout URL
           setError(data.error || 'Rond de betaling af.');
           setTimeout(() => {
             window.location.href = data.checkoutUrl;
@@ -83,7 +136,12 @@ export default function Login({ onLogin }) {
         }
 
         setLoading(false);
-        onLogin(data.user);
+        if (onLogin) {
+          onLogin(data.user);
+        } else {
+          localStorage.setItem('geo_wizard_user', JSON.stringify(data.user));
+          window.location.href = '/';
+        }
       } catch (err) {
         console.error('Auth network error:', err);
         setError('Kan geen verbinding maken met de server. Controleer of de backend draait.');
@@ -148,10 +206,18 @@ export default function Login({ onLogin }) {
     }
   ];
 
+  const headerTitle = isForgot
+    ? 'Wachtwoord herstellen'
+    : (isRegister ? 'Start uw GEO Optimalisatie' : 'GEO-Wizard Portaal');
+
+  const headerSubtitle = isForgot
+    ? 'Vul uw e-mailadres in en ontvang direct een link om een nieuw wachtwoord in te stellen.'
+    : (isRegister ? 'Kies een pakket en activeer uw account' : 'Beheer uw AI zoekmachine-vindbaarheid & GEO campagnes.');
+
   return (
     <div style={{
       width: '100vw',
-      minHeight: '100vh',
+      height: '100vh',
       background: 'radial-gradient(circle at center, #1f143a 0%, #0b0717 100%)',
       display: 'flex',
       alignItems: 'center',
@@ -203,13 +269,32 @@ export default function Login({ onLogin }) {
             fontWeight: 800,
             marginTop: '8px'
           }}>
-            {isRegister ? 'Start uw GEO Optimalisatie' : 'GEO-Wizard Portaal'}
+            {headerTitle}
           </h2>
 
-          <p style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '13px' }}>
-            {isRegister ? 'Kies een pakket en activeer uw account' : 'Beheer uw AI zoekmachine-vindbaarheid & GEO campagnes.'}
+          <p style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '13px', lineHeight: 1.5 }}>
+            {headerSubtitle}
           </p>
         </div>
+
+        {/* Success / Status alert */}
+        {statusMsg && (
+          <div style={{
+            backgroundColor: 'rgba(71, 202, 155, 0.14)',
+            border: '1px solid rgba(71, 202, 155, 0.35)',
+            borderRadius: 'var(--border-radius-sm)',
+            padding: '12px 14px',
+            color: '#a7f3d0',
+            fontSize: '12.5px',
+            lineHeight: 1.5,
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '8px'
+          }}>
+            <CheckCircle size={16} style={{ color: '#47ca9b', flexShrink: 0, marginTop: '2px' }} />
+            <span>{statusMsg}</span>
+          </div>
+        )}
 
         {/* Error alert */}
         {error && (
@@ -232,7 +317,7 @@ export default function Login({ onLogin }) {
           gap: '32px',
           flexWrap: 'wrap'
         }}>
-          
+
           {/* Form Fields */}
           <div style={{
             flex: '1 1 350px',
@@ -240,7 +325,7 @@ export default function Login({ onLogin }) {
             flexDirection: 'column',
             gap: '16px'
           }}>
-            
+
             {isRegister && (
               <>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -323,31 +408,52 @@ export default function Login({ onLogin }) {
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255, 255, 255, 0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Wachtwoord
-              </label>
-              <div style={{ position: 'relative' }}>
-                <Lock size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.4)' }} />
-                <input
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={loading}
-                  required
-                  style={{
-                    width: '100%',
-                    paddingLeft: '38px',
-                    backgroundColor: 'rgba(0,0,0,0.2)',
-                    borderColor: 'rgba(255,255,255,0.1)',
-                    color: 'white',
-                    borderRadius: 'var(--border-radius-sm)',
-                    boxSizing: 'border-box'
-                  }}
-                />
+            {!isForgot && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255, 255, 255, 0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    Wachtwoord
+                  </label>
+                  {!isRegister && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode('forgot')}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: '#a78bfa',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Wachtwoord vergeten?
+                    </button>
+                  )}
+                </div>
+                <div style={{ position: 'relative' }}>
+                  <Lock size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.4)' }} />
+                  <input
+                    type="password"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={loading}
+                    required
+                    style={{
+                      width: '100%',
+                      paddingLeft: '38px',
+                      backgroundColor: 'rgba(0,0,0,0.2)',
+                      borderColor: 'rgba(255,255,255,0.1)',
+                      color: 'white',
+                      borderRadius: 'var(--border-radius-sm)',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             <button
               type="submit"
@@ -378,6 +484,11 @@ export default function Login({ onLogin }) {
                   <Loader2 size={16} className="spin" />
                   Verwerken...
                 </>
+              ) : isForgot ? (
+                <>
+                  Herstellink versturen
+                  <ArrowRight size={16} />
+                </>
               ) : (
                 <>
                   {isRegister ? 'Registreren & Betalen' : 'Inloggen'}
@@ -398,7 +509,7 @@ export default function Login({ onLogin }) {
               <label style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255, 255, 255, 0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                 Kies uw GEO optimalisatiepakket
               </label>
-              
+
               <div style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -458,7 +569,6 @@ export default function Login({ onLogin }) {
                         </div>
                       </div>
 
-                      {/* Small list of features */}
                       <div style={{
                         display: 'flex',
                         flexWrap: 'wrap',
@@ -488,7 +598,7 @@ export default function Login({ onLogin }) {
 
         </form>
 
-        {/* Toggle between login/register */}
+        {/* Bottom navigation toggle */}
         <div style={{
           textAlign: 'center',
           borderTop: '1px solid rgba(255,255,255,0.1)',
@@ -496,11 +606,30 @@ export default function Login({ onLogin }) {
           fontSize: '13px',
           color: 'rgba(255,255,255,0.6)'
         }}>
-          {isRegister ? (
+          {isForgot ? (
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#a78bfa',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '13px'
+              }}
+            >
+              <ArrowLeft size={14} />
+              Terug naar inloggen
+            </button>
+          ) : isRegister ? (
             <>
               Heeft u al een account?{' '}
               <span
-                onClick={() => { setIsRegister(false); setError(''); }}
+                onClick={() => switchMode('login')}
                 style={{ color: '#a78bfa', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
               >
                 Log hier in
@@ -510,7 +639,7 @@ export default function Login({ onLogin }) {
             <>
               Nog geen account?{' '}
               <span
-                onClick={() => { setIsRegister(true); setError(''); }}
+                onClick={() => switchMode('register')}
                 style={{ color: '#a78bfa', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
               >
                 Registreer nu
@@ -518,7 +647,6 @@ export default function Login({ onLogin }) {
             </>
           )}
         </div>
-
 
       </div>
 

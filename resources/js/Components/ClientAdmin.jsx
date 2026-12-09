@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Search, X, Loader2, Trash2, Edit2, Activity, Terminal, Sparkles, Users } from 'lucide-react';
+import { Plus, Search, X, Loader2, Trash2, Edit2, Activity, Terminal, Sparkles, Users, Mail, Lock, Send, Check } from 'lucide-react';
 
 const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size = 20, style = {} }) => {
   const [error, setError] = React.useState(false);
@@ -50,6 +50,7 @@ const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size =
 
 export default function ClientAdmin({ currentUser, clients, onSelectClient, onUpdateClientPlan, onAddClient, onDeleteClient, onUpdateClient, onNavigateTab }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [noticeBanner, setNoticeBanner] = useState(null);
 
   // Add Client Modal state
   const [showModal, setShowModal] = useState(false);
@@ -57,6 +58,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordMode, setPasswordMode] = useState('invite'); // 'invite' | 'manual' | 'none'
   const [subscription, setSubscription] = useState('AI Pro');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -73,6 +75,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     setName('');
     setEmail('');
     setPassword('');
+    setPasswordMode('invite');
     setSubscription('AI Pro');
     setKeywordInput('');
     setGenerateAiPrompts(true);
@@ -92,6 +95,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     setName('');
     setEmail('');
     setPassword('');
+    setPasswordMode('invite');
     setSubscription('AI Pro');
     setKeywordInput('');
     setGenerateAiPrompts(true);
@@ -111,6 +115,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editPassword, setEditPassword] = useState('');
+  const [editPasswordMode, setEditPasswordMode] = useState('keep'); // 'keep' | 'invite' | 'manual'
   const [editSubscription, setEditSubscription] = useState('AI Pro');
 
   const getMaxKeywordsForPlan = (sub) => {
@@ -233,6 +238,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     setEditName(client.name || '');
     setEditEmail(client.email || '');
     setEditPassword('');
+    setEditPasswordMode('keep');
     const normalizedSub = client.subscription === 'AI Lite' ? 'AI Starter' : (client.subscription || 'AI Pro');
     setEditSubscription(normalizedSub);
     setError('');
@@ -255,6 +261,11 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
       return;
     }
 
+    if (editPasswordMode === 'manual' && editPassword.length < 6) {
+      setError('Het klantwachtwoord moet uit minimaal 6 tekens bestaan.');
+      return;
+    }
+
     setError('');
     setLoading(true);
     const oldCompany = editClient.company;
@@ -270,7 +281,9 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           name: editName,
           email: editEmail,
           subscription: editSubscription,
-          password: editPassword
+          password: editPasswordMode === 'manual' ? editPassword : '',
+          send_invite: editPasswordMode === 'invite',
+          userId: currentUser?.id
         })
       });
 
@@ -284,6 +297,15 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
 
       if (onUpdateClient) {
         onUpdateClient(data.client, oldCompany);
+      }
+
+      if (editPasswordMode === 'invite') {
+        if (data.invite_error) {
+          setNoticeBanner({ type: 'warning', text: data.invite_error });
+        } else {
+          setNoticeBanner({ type: 'success', text: `Uitnodigingsmail verstuurd naar ${editEmail}.` });
+        }
+        setTimeout(() => setNoticeBanner(null), 6500);
       }
 
       setLoading(false);
@@ -310,6 +332,10 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
         setError('Vul alstublieft Bedrijfsnaam, Klantnaam en E-mailadres in.');
         return;
       }
+      if (passwordMode === 'manual' && password.length < 6) {
+        setError('Kies een klantwachtwoord van minimaal 6 tekens.');
+        return;
+      }
 
       // Clean company name to domain if it is a url
       let cleanedCompany = company.trim();
@@ -317,6 +343,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
         cleanedCompany = cleanedCompany.replace('https://', '').replace('http://', '').replace('www.', '').split('/')[0];
       }
       setCompany(cleanedCompany);
+      setError('');
 
       setStep(2);
       return;
@@ -368,7 +395,8 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           company,
           name,
           email,
-          password,
+          password: passwordMode === 'manual' ? password : '',
+          send_invite: passwordMode === 'invite',
           subscription,
           keywords: keywordInput,
           generate_ai_prompts: generateAiPrompts,
@@ -386,6 +414,9 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
         return;
       }
 
+      const createdEmail = email;
+      const wasInviteRequested = passwordMode === 'invite';
+
       setLoading(false);
       setShowModal(false);
 
@@ -394,6 +425,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
       setName('');
       setEmail('');
       setPassword('');
+      setPasswordMode('invite');
       setSubscription('AI Pro');
       setKeywordInput('');
       setGenerateAiPrompts(true);
@@ -401,6 +433,15 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
       setCustomPromptsByKeyword({});
       setUsePerKeywordPrompts(false);
       setStep(1);
+
+      if (wasInviteRequested) {
+        if (data.invite_error) {
+          setNoticeBanner({ type: 'warning', text: data.invite_error });
+        } else {
+          setNoticeBanner({ type: 'success', text: `Project aangemaakt en uitnodigingsmail verstuurd naar ${createdEmail}.` });
+        }
+        setTimeout(() => setNoticeBanner(null), 6500);
+      }
 
       if (onAddClient) {
         onAddClient(data.client);
@@ -511,6 +552,31 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
             </button>
           </div>
         </div>
+
+        {/* Feedback Banner */}
+        {noticeBanner && (
+          <div style={{
+            padding: '12px 16px',
+            borderRadius: '10px',
+            backgroundColor: noticeBanner.type === 'warning' ? '#fffbeb' : '#f0fdf4',
+            border: noticeBanner.type === 'warning' ? '1px solid #fde68a' : '1px solid #86efac',
+            color: noticeBanner.type === 'warning' ? '#92400e' : '#15803d',
+            fontSize: '13px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between'
+          }}>
+            <span>{noticeBanner.type === 'warning' ? '⚠ ' : '✓ '}{noticeBanner.text}</span>
+            <button
+              type="button"
+              onClick={() => setNoticeBanner(null)}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit' }}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
 
         {/* Search Box */}
         <div style={{ position: 'relative', width: '100%' }}>
@@ -816,17 +882,70 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                     />
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                      Wachtwoord (Optioneel voor inloggen)
+                      Klantaccount &amp; Wachtwoord
                     </label>
-                    <input
-                      type="password"
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      disabled={loading}
-                    />
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+                      {[
+                        { id: 'invite', label: 'Uitnodigingsmail', sub: 'Zelf instellen' },
+                        { id: 'manual', label: 'Zelf invullen', sub: 'Kies wachtwoord' },
+                        { id: 'none', label: 'Geen login', sub: 'Alleen project' }
+                      ].map(opt => {
+                        const active = passwordMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            disabled={loading}
+                            onClick={() => { setPasswordMode(opt.id); if (opt.id !== 'manual') setPassword(''); }}
+                            style={{
+                              padding: '8px 9px',
+                              borderRadius: '8px',
+                              border: active ? '1.5px solid #440099' : '1px solid #e2e8f0',
+                              backgroundColor: active ? '#faf5ff' : '#ffffff',
+                              textAlign: 'left',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <div style={{ fontSize: '11.5px', fontWeight: 700, color: active ? '#440099' : '#0f172a', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <span>{opt.label}</span>
+                              {active && <Check size={12} color="#440099" />}
+                            </div>
+                            <div style={{ fontSize: '10px', color: '#64748b', marginTop: '1px' }}>{opt.sub}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {passwordMode === 'invite' && (
+                      <div style={{
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        backgroundColor: '#faf5ff',
+                        border: '1px solid #e9d5ff',
+                        color: '#581c87',
+                        fontSize: '11px',
+                        lineHeight: 1.4,
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '6px'
+                      }}>
+                        <Send size={13} style={{ color: '#440099', flexShrink: 0, marginTop: '1px' }} />
+                        <span>De klant ontvangt na aanmaken een uitnodigingsmail om zelf het wachtwoord in te stellen.</span>
+                      </div>
+                    )}
+
+                    {passwordMode === 'manual' && (
+                      <input
+                        type="password"
+                        placeholder="Kies een wachtwoord (minimaal 6 tekens)"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        disabled={loading}
+                        required
+                      />
+                    )}
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -1379,21 +1498,69 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
 
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
-                  Klant Wachtwoord instellen / wijzigen (Optioneel - Read-only klanttoegang)
+                  Klantlogin &amp; Wachtwoord
                 </label>
-                <input
-                  type="password"
-                  value={editPassword}
-                  onChange={(e) => setEditPassword(e.target.value)}
-                  placeholder="Laat leeg om huidig wachtwoord te behouden"
-                  style={{
-                    width: '100%',
-                    padding: '12px 16px',
-                    borderRadius: '30px',
-                    border: '1px solid #d1d5db',
-                    fontSize: '13px'
-                  }}
-                />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: editPasswordMode !== 'keep' ? '10px' : 0 }}>
+                  {[
+                    { id: 'keep', label: 'Ongewijzigd', sub: 'Huidig behouden' },
+                    { id: 'invite', label: 'Uitnodigingsmail', sub: 'Zelf instellen' },
+                    { id: 'manual', label: 'Zelf invullen', sub: 'Nieuw wachtwoord' }
+                  ].map(opt => {
+                    const active = editPasswordMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => { setEditPasswordMode(opt.id); if (opt.id !== 'manual') setEditPassword(''); }}
+                        style={{
+                          padding: '9px 10px',
+                          borderRadius: '10px',
+                          border: active ? '1.5px solid #440099' : '1px solid #d1d5db',
+                          backgroundColor: active ? '#faf5ff' : '#ffffff',
+                          textAlign: 'left',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <div style={{ fontSize: '11.5px', fontWeight: 700, color: active ? '#440099' : '#0f172a', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span>{opt.label}</span>
+                          {active && <Check size={12} color="#440099" />}
+                        </div>
+                        <div style={{ fontSize: '10px', color: '#6b7280', marginTop: '2px' }}>{opt.sub}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {editPasswordMode === 'invite' && (
+                  <div style={{
+                    padding: '9px 12px',
+                    borderRadius: '10px',
+                    backgroundColor: '#faf5ff',
+                    border: '1px solid #e9d5ff',
+                    color: '#581c87',
+                    fontSize: '11.5px',
+                    lineHeight: 1.4
+                  }}>
+                    Bij opslaan ontvangt <strong>{editEmail || 'de klant'}</strong> een uitnodigingsmail om zelf een wachtwoord in te stellen.
+                  </div>
+                )}
+
+                {editPasswordMode === 'manual' && (
+                  <input
+                    type="password"
+                    required
+                    value={editPassword}
+                    onChange={(e) => setEditPassword(e.target.value)}
+                    placeholder="Kies een nieuw wachtwoord (min. 6 tekens)"
+                    style={{
+                      width: '100%',
+                      padding: '12px 16px',
+                      borderRadius: '30px',
+                      border: '1px solid #d1d5db',
+                      fontSize: '13px'
+                    }}
+                  />
+                )}
               </div>
 
               <div>
