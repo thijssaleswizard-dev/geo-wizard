@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
-import { LineChart } from '@mui/x-charts/LineChart';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
 import PromptReport from './PromptReport';
 import {
   ChevronRight, ChevronDown, ChevronUp, Plus, Search, Trash2, Archive, RotateCcw,
@@ -645,7 +643,7 @@ const ProjectDevelopmentChart = ({
   }
 
   const isPosMode = metric === 'position';
-  const lineColor = isPosMode ? '#440099' : '#12805C';
+  const lineColor = '#440099';
 
   const W = 920;
   const H = 205;
@@ -875,28 +873,19 @@ const ProjectDevelopmentChart = ({
   );
 };
 
-const muiChartTheme = createTheme({
-  typography: {
-    fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-  },
-  palette: {
-    mode: 'light',
-    primary: { main: '#440099' },
-    secondary: { main: '#47ca9b' },
-  },
-});
-
 const NulmetingHistoryChart = ({
   history = [],
   mode = 'prompt',
   currentMetrics = null,
-  title = 'Nulmeting & resultaten historie',
+  workspaceLabel = 'jouw merk',
+  title = 'Ontwikkeling over tijd',
   actionLabel = null,
   onActionClick = null,
   compact = false
 }) => {
-  const rawGradId = useId();
-  const gradId = `sw_area_${rawGradId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const [metric, setMetric] = useState('visibility');
+  const [hoverIdx, setHoverIdx] = useState(null);
+  const areaGradId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
   const mapSnapshot = (h, idx, totalLen) => {
     const isPrompt = mode === 'prompt';
@@ -918,231 +907,303 @@ const NulmetingHistoryChart = ({
       pct = Math.max(0, Math.min(100, Math.round(Number(h?.sov ?? 0))));
     }
 
-    const posTxt = mentioned ? formatPosShort(h?.position) : null;
-    const aiRatio = isPrompt && mTotal > 0 ? `${mCount}/${mTotal} AI` : null;
-    const rankClean = !isPrompt && h?.rank && h.rank !== '-'
-      ? (String(h.rank).startsWith('#') ? String(h.rank) : `#${h.rank}`)
-      : null;
+    const posFloat = parsePositionFloat(h?.position);
     const isBase = idx === 0 || Boolean(h?.isBaseline);
-    const stepTitle = isBase ? '0-meting' : (idx === totalLen - 1 ? 'Actueel' : `Meting ${idx + 1}`);
+    const stepTitle = isBase ? '0-meting' : (idx === totalLen - 1 ? 'Nu' : `Meting ${idx + 1}`);
     const subDate = compactDutchDate(h?.displayDate || h?.date || '');
 
     return {
-      stepTitle,
-      subDate,
-      fullDate: h?.displayDate || h?.date || stepTitle,
+      key: `${idx}_${h?.date || stepTitle}`,
+      label: subDate || stepTitle,
       isBaseline: isBase,
       mentioned,
-      pct,
-      posTxt,
-      aiRatio,
-      rankClean
+      visibility: pct,
+      position: posFloat
     };
   };
 
   const rawArr = Array.isArray(history) && history.length > 0 ? history : (currentMetrics ? [currentMetrics] : []);
-  const realCount = rawArr.length;
   let points = rawArr.map((h, i) => mapSnapshot(h, i, rawArr.length));
 
-  if (points.length === 1) {
-    const cur = currentMetrics ? mapSnapshot({ ...currentMetrics, isBaseline: false }, 1, 2) : { ...points[0], isBaseline: false };
+  if (points.length === 0) {
     points = [
-      { ...points[0], stepTitle: '0-meting', isBaseline: true },
-      { ...cur, stepTitle: 'Actueel', subDate: cur.subDate || 'Huidig', isBaseline: false }
+      { key: 'base', label: '0-meting', isBaseline: true, mentioned: false, visibility: 0, position: null },
+      { key: 'curr', label: 'Nu', isBaseline: false, mentioned: false, visibility: 0, position: null }
     ];
+  } else if (points.length === 1) {
+    const first = points[0];
+    const cur = currentMetrics ? mapSnapshot({ ...currentMetrics, isBaseline: false }, 1, 2) : { ...first, isBaseline: false };
+    points = [
+      { ...first, key: 'base', label: first.label || '0-meting', isBaseline: true },
+      { ...cur, key: 'curr', label: cur.label && cur.label !== first.label ? cur.label : 'Nu', isBaseline: false }
+    ];
+  } else if (currentMetrics) {
+    const cur = mapSnapshot({ ...currentMetrics, isBaseline: false }, points.length - 1, points.length);
+    const last = points[points.length - 1];
+    last.visibility = cur.visibility;
+    if (cur.position !== null) last.position = cur.position;
   }
 
-  // Ensure every point-scale X label is readable and strictly unique for MUI X Charts
-  const usedLabels = new Set();
-  const xLabels = points.map((pt, idx) => {
-    const base = pt.subDate && pt.subDate.toLowerCase() !== pt.stepTitle.toLowerCase()
-      ? `${pt.stepTitle} (${pt.subDate})`
-      : pt.stepTitle;
-    if (!usedLabels.has(base)) {
-      usedLabels.add(base);
-      return base;
+  const isPosMode = metric === 'position';
+  const lineColor = '#440099';
+
+  const W = 920;
+  const H = compact ? 180 : 205;
+  const padL = 44;
+  const padR = 18;
+  const padT = 16;
+  const padB = 32;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const yToSvg = (val) => {
+    if (isPosMode) {
+      const clamped = Math.max(1, Math.min(10, Number(val || 10)));
+      return padT + ((clamped - 1) / 9) * plotH;
     }
-    const unique = `${base} #${idx + 1}`;
-    usedLabels.add(unique);
-    return unique;
-  });
-
-  const firstPt = points[0];
-  const lastPt = points[points.length - 1];
-  const pctDelta = (lastPt?.pct ?? 0) - (firstPt?.pct ?? 0);
-
-  const summarizePoint = (pt) => {
-    if (!pt) return '—';
-    const parts = [`${pt.pct}%`];
-    if (pt.aiRatio) parts.push(pt.aiRatio);
-    if (pt.posTxt) parts.push(pt.posTxt);
-    else if (!pt.mentioned) parts.push('Niet vermeld');
-    return parts.join(' · ');
+    const clamped = Math.max(0, Math.min(100, Number(val || 0)));
+    return padT + (1 - clamped / 100) * plotH;
   };
 
+  const basePoint = points[0];
+  const fallbackPos = points.find((p) => p.position !== null)?.position ?? 5;
+
+  const plotted = points.map((pt, idx) => {
+    const val = isPosMode ? (pt.position ?? basePoint?.position ?? fallbackPos) : pt.visibility;
+    const x = padL + (idx / Math.max(1, points.length - 1)) * plotW;
+    const y = yToSvg(val);
+    return { ...pt, x, y, val };
+  });
+
+  const linePath = plotted.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const areaPath = `${linePath} L ${plotted[plotted.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${plotted[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+  const baselineVal = isPosMode ? basePoint?.position : basePoint?.visibility;
+  const baselineY = baselineVal !== null && baselineVal !== undefined ? yToSvg(baselineVal) : null;
+
+  const yTicks = isPosMode
+    ? [
+      { v: 1, label: '#1,0' },
+      { v: 3, label: '#3,0' },
+      { v: 5, label: '#5,0' },
+      { v: 8, label: '#8,0' },
+      { v: 10, label: '#10,0' }
+    ]
+    : [
+      { v: 100, label: '100%' },
+      { v: 75, label: '75%' },
+      { v: 50, label: '50%' },
+      { v: 25, label: '25%' },
+      { v: 0, label: '0%' }
+    ];
+
+  const maxXLabels = 7;
+  const labelStep = Math.max(1, Math.ceil((plotted.length - 1) / (maxXLabels - 1)));
+
   return (
-    <ThemeProvider theme={muiChartTheme}>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          padding: compact ? '14px 18px 8px' : '18px 22px 10px',
-          backgroundColor: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: '12px',
-          boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '6px'
-        }}
-      >
-        {/* Clean MUI-style Card Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <History size={15} style={{ color: '#440099' }} />
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a' }}>
-              {title}
-            </span>
-            <span style={{ fontSize: '11.5px', color: '#94a3b8', fontWeight: 500 }}>
-              · {realCount} {realCount === 1 ? 'meting' : 'metingen'}
-            </span>
-          </div>
+    <div
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        backgroundColor: '#FFFFFF',
+        border: '1px solid #E6E5EE',
+        borderRadius: '12px',
+        padding: compact ? '16px 20px' : '20px 24px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px'
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.01em' }}>
+          {title}
+        </h2>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '11.5px' }}>
-            <span style={{
-              padding: '3px 10px',
-              borderRadius: '6px',
-              backgroundColor: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              color: '#475569'
-            }}>
-              0-meting: <strong style={{ color: '#0f172a' }}>{summarizePoint(firstPt)}</strong>
-            </span>
-            <ArrowRight size={13} style={{ color: '#94a3b8' }} />
-            <span style={{
-              padding: '3px 10px',
-              borderRadius: '6px',
-              backgroundColor: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              color: '#475569'
-            }}>
-              Actueel: <strong style={{ color: lastPt?.mentioned ? '#1f7a5c' : '#0f172a' }}>{summarizePoint(lastPt)}</strong>
-            </span>
-            <span style={{
-              fontSize: '11px',
-              fontWeight: 600,
-              padding: '3px 9px',
-              borderRadius: '999px',
-              backgroundColor: pctDelta > 0 ? '#e8f8f2' : (pctDelta < 0 ? '#fef2f2' : '#f1f5f9'),
-              color: pctDelta > 0 ? '#1f7a5c' : (pctDelta < 0 ? '#dc2626' : '#475569')
-            }}>
-              {pctDelta > 0 ? `+${pctDelta}%` : (pctDelta < 0 ? `${pctDelta}%` : 'Stabiel')}
-            </span>
-
-            {actionLabel && onActionClick && (
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          {[
+            { id: 'visibility', label: mode === 'keyword' ? 'Zichtbaarheid' : 'Zichtbaarheid' },
+            { id: 'position', label: 'Positie' }
+          ].map((opt) => {
+            const active = metric === opt.id;
+            return (
               <button
+                key={opt.id}
                 type="button"
-                onClick={onActionClick}
+                onClick={() => setMetric(opt.id)}
                 style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#440099',
-                  fontWeight: 600,
-                  fontSize: '11.5px',
+                  padding: '6px 13px',
+                  borderRadius: '10px',
+                  fontSize: '12.5px',
+                  fontWeight: 500,
                   cursor: 'pointer',
-                  padding: '0 0 0 4px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '4px'
+                  backgroundColor: active ? '#440099' : '#FFFFFF',
+                  color: active ? '#FFFFFF' : '#2B2A33',
+                  border: active ? '1px solid #440099' : '1px solid #DAD8E5',
+                  transition: 'all 0.14s ease'
                 }}
               >
-                <span>{actionLabel}</span>
-                <ArrowRight size={13} />
+                {opt.label}
               </button>
-            )}
-          </div>
-        </div>
-
-        {/* Official MUI X LineChart */}
-        <div style={{ width: '100%' }}>
-          <LineChart
-            height={compact ? 185 : 225}
-            margin={{ top: 18, right: 28, bottom: 26, left: 42 }}
-            hideLegend={true}
-            grid={{ horizontal: true }}
-            xAxis={[{
-              scaleType: 'point',
-              data: xLabels,
-              tickLabelStyle: {
-                fontSize: 11.5,
-                fontWeight: 500,
-                fill: '#64748b'
-              }
-            }]}
-            yAxis={[{
-              min: 0,
-              max: 100,
-              tickNumber: 5,
-              valueFormatter: (v) => `${v}%`,
-              tickLabelStyle: {
-                fontSize: 11,
-                fill: '#94a3b8'
-              }
-            }]}
-            series={[{
-              id: 'visibility_series',
-              data: points.map((p) => p.pct),
-              label: mode === 'prompt' ? 'AI-zichtbaarheid' : 'Share of Voice',
-              color: '#440099',
-              curve: 'monotoneX',
-              area: true,
-              showMark: true,
-              valueFormatter: (val, ctx) => {
-                const pt = points[ctx?.dataIndex] || {};
-                const parts = [`${val ?? 0}%`];
-                if (pt.aiRatio) parts.push(pt.aiRatio);
-                if (pt.posTxt) parts.push(pt.posTxt);
-                else if (!pt.mentioned) parts.push('Niet vermeld');
-                if (pt.rankClean) parts.push(`Rank ${pt.rankClean}`);
-                return parts.join(' · ');
-              }
-            }]}
-            sx={{
-              width: '100%',
-              '& .MuiAreaElement-root': {
-                fill: `url(#${gradId})`,
-              },
-              '& .MuiLineElement-root': {
-                strokeWidth: 2.5,
-                strokeDasharray: realCount === 1 ? '6 4' : 'none',
-              },
-              '& .MuiMarkElement-root': {
-                fill: '#ffffff',
-                stroke: '#440099',
-                strokeWidth: 2.5,
-                scale: '1.1',
-              },
-              '& .MuiChartsGrid-line': {
-                stroke: '#f1f5f9',
-                strokeDasharray: '4 4',
-              },
-              '& .MuiChartsAxis-line': {
-                stroke: '#e2e8f0',
-              },
-              '& .MuiChartsAxis-tick': {
-                stroke: '#e2e8f0',
-              },
-            }}
-          >
-            <defs>
-              <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#440099" stopOpacity={0.18} />
-                <stop offset="100%" stopColor="#440099" stopOpacity={0.01} />
-              </linearGradient>
-            </defs>
-          </LineChart>
+            );
+          })}
         </div>
       </div>
-    </ThemeProvider>
+
+      <div style={{ position: 'relative', width: '100%' }} onMouseLeave={() => setHoverIdx(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block', overflow: 'visible' }}>
+          <defs>
+            <linearGradient id={`kw_dev_${areaGradId}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={lineColor} stopOpacity="0.12" />
+              <stop offset="100%" stopColor={lineColor} stopOpacity="0.01" />
+            </linearGradient>
+          </defs>
+
+          {yTicks.map((t) => {
+            const y = yToSvg(t.v);
+            return (
+              <g key={t.label}>
+                <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#F0EFF5" strokeWidth="1" />
+                <text
+                  x={padL - 8}
+                  y={y + 4}
+                  textAnchor="end"
+                  fill="#8C8A99"
+                  fontSize="11"
+                  fontFamily="Inter, system-ui, sans-serif"
+                >
+                  {t.label}
+                </text>
+              </g>
+            );
+          })}
+
+          {baselineY !== null && (
+            <line
+              x1={padL}
+              y1={baselineY}
+              x2={W - padR}
+              y2={baselineY}
+              stroke="#9E9CAB"
+              strokeWidth="1.2"
+              strokeDasharray="4 4"
+            />
+          )}
+
+          <path d={areaPath} fill={`url(#kw_dev_${areaGradId})`} />
+          <path d={linePath} fill="none" stroke={lineColor} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+
+          {plotted.map((pt, idx) => {
+            const isLast = idx === plotted.length - 1;
+            const isHovered = hoverIdx === idx;
+            const showLabel = idx === 0 || isLast || idx % labelStep === 0;
+            return (
+              <g key={`${pt.key}_${idx}`}>
+                {showLabel && (
+                  <text
+                    x={pt.x}
+                    y={H - 8}
+                    textAnchor={idx === 0 ? 'start' : (isLast ? 'end' : 'middle')}
+                    fill="#6B6979"
+                    fontSize="11.5"
+                    fontFamily="Inter, system-ui, sans-serif"
+                  >
+                    {pt.label}
+                  </text>
+                )}
+                {(isLast || isHovered) && (
+                  <circle
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={isHovered ? 5 : 4.2}
+                    fill={lineColor}
+                    stroke="#FFFFFF"
+                    strokeWidth="2"
+                  />
+                )}
+                <rect
+                  x={pt.x - Math.max(18, plotW / (plotted.length * 2))}
+                  y={padT}
+                  width={Math.max(36, plotW / plotted.length)}
+                  height={plotH}
+                  fill="transparent"
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={() => setHoverIdx(idx)}
+                />
+              </g>
+            );
+          })}
+        </svg>
+
+        {hoverIdx !== null && plotted[hoverIdx] && (
+          <div style={{
+            position: 'absolute',
+            top: '6px',
+            right: '12px',
+            backgroundColor: '#1C1B22',
+            color: '#FFFFFF',
+            padding: '6px 11px',
+            borderRadius: '8px',
+            fontSize: '12px',
+            fontWeight: 500,
+            pointerEvents: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}>
+            <span style={{ color: '#C9C7D4' }}>{plotted[hoverIdx].label}</span>
+            <span style={{ fontWeight: 600 }}>
+              {isPosMode
+                ? (plotted[hoverIdx].position !== null ? formatPositionHash(plotted[hoverIdx].position) : '—')
+                : `${plotted[hoverIdx].visibility}%`}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '12px',
+        fontSize: '12px',
+        color: '#5E5C6E',
+        paddingTop: '4px',
+        borderTop: '1px solid #F3F2F7'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+            <span style={{ width: '14px', height: '2px', backgroundColor: lineColor, display: 'inline-block', borderRadius: '2px' }} />
+            <span>{workspaceLabel}</span>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+            <span style={{ width: '14px', height: '0px', borderTop: '1.5px dashed #9E9CAB', display: 'inline-block' }} />
+            <span>0-meting</span>
+          </span>
+        </div>
+
+        {actionLabel && onActionClick && (
+          <button
+            type="button"
+            onClick={onActionClick}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#440099',
+              fontWeight: 500,
+              fontSize: '12px',
+              cursor: 'pointer',
+              padding: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px'
+            }}
+          >
+            <span>{actionLabel}</span>
+            <ArrowRight size={13} />
+          </button>
+        )}
+      </div>
+    </div>
   );
 };
 
@@ -4934,7 +4995,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                   history={rawHistory}
                   mode="keyword"
                   compact={false}
-                  title="Nulmeting & resultaten historie (Share of Voice & AI Positie)"
+                  workspaceLabel={(activeWorkspace || 'jouw merk').toLowerCase()}
+                  title="Ontwikkeling over tijd"
                   actionLabel="Nulmeting overzicht"
                   onActionClick={() => setDetailTab('nulmeting')}
                   currentMetrics={{
@@ -5308,7 +5370,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                       history={rawHistory}
                       mode="keyword"
                       compact={false}
-                      title="Nulmeting & resultaten historie grafiek"
+                      workspaceLabel={(activeWorkspace || 'jouw merk').toLowerCase()}
+                      title="Ontwikkeling over tijd"
                       currentMetrics={{
                         sov: currSov,
                         position: kw.position || latestPoint?.position,
