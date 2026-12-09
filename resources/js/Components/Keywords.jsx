@@ -2638,7 +2638,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
         const kwResponse = await fetch('/api/keywords', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ company: workspace, keyword: kwText, volume: 100 })
+          body: JSON.stringify({ company: workspace, keyword: kwText })
         });
         const kwData = await kwResponse.json();
 
@@ -2696,7 +2696,14 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
             rank: insertedKw.rank || '-',
             sov: insertedKw.share_of_voice ?? 0,
             position: insertedKw.average_position || '-',
-            volume: 100,
+            volume: (() => {
+              const rawVol = insertedKw.monthly_searches;
+              if (rawVol === null || rawVol === undefined || rawVol === '') return '—';
+              const numVol = Number(rawVol);
+              if (Number.isNaN(numVol)) return String(rawVol);
+              if (numVol === 0) return '< 10';
+              return numVol.toLocaleString('nl-NL');
+            })(),
             is_crawling: savedPrompts.length > 0,
             brands: [workspace.replace(/\.(nl|com|eu|de|be|org|net|io|co|info|biz|[a-z]{2,8})$/i, '').toLowerCase()],
             competitors: insertedKw.competitors || [],

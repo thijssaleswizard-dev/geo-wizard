@@ -4,6 +4,23 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
+$storagePath = dirname(__DIR__).'/storage';
+if (! is_link($storagePath)) {
+    foreach ([
+        '/app/private',
+        '/app/public',
+        '/framework/cache/data',
+        '/framework/sessions',
+        '/framework/testing',
+        '/framework/views',
+        '/logs',
+    ] as $subDir) {
+        if (! is_dir($storagePath.$subDir)) {
+            @mkdir($storagePath.$subDir, 0775, true);
+        }
+    }
+}
+
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
