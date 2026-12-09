@@ -155,10 +155,18 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
               setActiveWorkspace(null);
             } else {
               setActiveWorkspace(prevWs => {
-                const isAllowed = prevWs && mappedClients.some(
+                const matched = (prevWs && mappedClients.find(
                   mc => mc.company.toLowerCase() === prevWs.toLowerCase()
-                );
-                return isAllowed ? prevWs : mappedClients[0].company;
+                )) || mappedClients[0];
+                if (matched?.subscription) {
+                  setCurrentUser(prevUser => {
+                    if (!prevUser || prevUser.subscription === matched.subscription) return prevUser;
+                    const synced = { ...prevUser, subscription: matched.subscription };
+                    localStorage.setItem('geo_wizard_user', JSON.stringify(synced));
+                    return synced;
+                  });
+                }
+                return matched ? matched.company : null;
               });
             }
           }
@@ -336,6 +344,13 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
     }
   };
 
+  const normalizePlanLabel = (sub) => {
+    const s = String(sub || 'AI Pro').toLowerCase();
+    if (s.includes('starter') || s.includes('lite')) return 'AI Starter';
+    if (s.includes('enterprise') || s.includes('top')) return 'AI Enterprise';
+    return 'AI Pro';
+  };
+
   const activeClient = clients.find(c => {
     if (!activeWorkspace || !c.company) return false;
     const cleanA = c.company.toLowerCase().replace(/\.(nl|com|eu|de|be|org|net|io|co|info|biz|[a-z]{2,8})$/i, '').trim();
@@ -468,18 +483,19 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
         {/* Top Header Bar */}
         <header style={{
           height: 'var(--header-height)',
-          backgroundColor: 'var(--bg-card)',
-          borderBottom: '1px solid var(--border-light)',
-          padding: '0 24px',
+          backgroundColor: '#FFFFFF',
+          borderBottom: '1px solid #E6E5EE',
+          padding: '0 32px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           position: 'sticky',
           top: 0,
-          zIndex: 90
+          zIndex: 90,
+          flexShrink: 0
         }}>
           <div>
-            <h1 style={{ fontSize: '20px', fontWeight: 800, fontFamily: "'Outfit', sans-serif" }}>
+            <h1 style={{ fontSize: '19px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.01em' }}>
               {getTabTitle()}
             </h1>
           </div>
@@ -489,18 +505,17 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
 
             {activeWorkspace && (
               <div style={{
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '5px 11px',
-                borderRadius: '8px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                fontSize: '12px',
-                fontWeight: 600,
-                color: '#334155'
+                gap: '8px',
+                padding: '7px 14px',
+                borderRadius: '999px',
+                backgroundColor: '#EAF6F0',
+                color: '#0B5E43',
+                fontSize: '13.5px',
+                fontWeight: 500
               }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#47ca9b' }}></span>
+                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#12805C' }}></span>
                 {activeWorkspace}
               </div>
             )}
@@ -508,27 +523,32 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
             {/* Notifications trigger */}
             <div style={{ position: 'relative' }}>
               <button
+                type="button"
                 onClick={() => setShowNotifications(!showNotifications)}
+                aria-label="Meldingen"
                 style={{
-                  padding: '7px',
-                  borderRadius: '8px',
-                  color: '#64748b',
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '10px',
+                  border: '1px solid #E6E5EE',
+                  color: showNotifications ? '#440099' : '#4A4858',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: showNotifications ? '#f1f5f9' : 'transparent'
+                  backgroundColor: showNotifications ? '#F4F1FD' : '#FFFFFF',
+                  cursor: 'pointer'
                 }}
               >
-                <Bell size={18} />
+                <Bell size={17} />
                 {notifications.length > 0 && (
                   <span style={{
                     position: 'absolute',
-                    top: '6px',
-                    right: '6px',
+                    top: '8px',
+                    right: '9px',
                     width: '6px',
                     height: '6px',
                     borderRadius: '50%',
-                    backgroundColor: '#64748b'
+                    backgroundColor: '#440099'
                   }}></span>
                 )}
               </button>
@@ -539,42 +559,47 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
                   top: '100%',
                   right: 0,
                   width: '320px',
-                  backgroundColor: 'var(--bg-card)',
-                  border: '1px solid var(--border-medium)',
-                  borderRadius: 'var(--border-radius-md)',
-                  boxShadow: 'var(--shadow-lg)',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E6E5EE',
+                  borderRadius: '12px',
+                  boxShadow: '0 12px 28px rgba(28, 27, 34, 0.08)',
                   marginTop: '8px',
                   zIndex: 200,
                   overflow: 'hidden'
                 }}>
-                  <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-light)', fontWeight: 800, fontSize: '13px' }}>
-                    Notifications
+                  <div style={{ padding: '12px 16px', borderBottom: '1px solid #EEEDF3', fontWeight: 600, fontSize: '13.5px', color: '#1C1B22' }}>
+                    Meldingen
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    {notifications.map(notif => (
+                    {notifications.length === 0 ? (
+                      <div style={{ padding: '16px', fontSize: '13px', color: '#5E5C6E' }}>
+                        Geen nieuwe meldingen.
+                      </div>
+                    ) : notifications.map(notif => (
                       <div key={notif.id} style={{
                         padding: '12px 16px',
-                        borderBottom: '1px solid var(--border-light)',
-                        fontSize: '12px',
+                        borderBottom: '1px solid #EEEDF3',
+                        fontSize: '12.5px',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '2px'
                       }}>
-                        <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{notif.text}</span>
-                        <span style={{ color: 'var(--text-muted)', fontSize: '10px' }}>{notif.time}</span>
+                        <span style={{ color: '#1C1B22', fontWeight: 500 }}>{notif.text}</span>
+                        <span style={{ color: '#6B6979', fontSize: '11px' }}>{notif.time}</span>
                       </div>
                     ))}
                   </div>
                   <button
+                    type="button"
                     onClick={() => setShowNotifications(false)}
                     style={{
                       width: '100%',
                       padding: '10px',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: 'var(--brand-primary)',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      color: '#440099',
                       textAlign: 'center',
-                      backgroundColor: 'rgba(68,0,153,0.02)'
+                      backgroundColor: '#FAFAFC'
                     }}
                   >
                     Sluiten
@@ -588,88 +613,96 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
               <button
                 type="button"
                 onClick={() => setActiveTab('whats_new')}
-                title="Bekijk What's New & Patch Notes"
+                title="Bekijk What's new & patch notes"
                 style={{
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  backgroundColor: activeTab === 'whats_new' ? '#f1f5f9' : '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  color: '#334155',
-                  fontSize: '12px',
-                  fontWeight: 600,
+                  padding: '9px 13px',
+                  borderRadius: '10px',
+                  backgroundColor: activeTab === 'whats_new' ? '#F4F1FD' : '#FFFFFF',
+                  border: activeTab === 'whats_new' ? '1px solid #DCD7FA' : '1px solid #DAD8E5',
+                  color: '#2B2A33',
+                  fontSize: '13px',
+                  fontWeight: 500,
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
                   cursor: 'pointer'
                 }}
               >
-                <NewReleases size={15} style={{ color: '#64748b' }} />
-                Patch Notes
+                <NewReleases size={15} style={{ color: '#440099' }} />
+                Patch notes
               </button>
             )}
 
-            {/* Legenda & Handleiding button */}
+            {/* Help en legenda button */}
             <button
               type="button"
               data-tour="header-guide-btn"
               onClick={() => setIsGuideOpen(true)}
-              title="Open de Legenda, Begrippenlijst & Handleiding"
+              title="Open de legenda, begrippenlijst & handleiding"
               style={{
-                padding: '6px 12px',
-                borderRadius: '8px',
-                backgroundColor: '#ffffff',
-                border: '1px solid #e2e8f0',
-                color: '#334155',
-                fontSize: '12px',
-                fontWeight: 600,
+                padding: '9px 14px',
+                borderRadius: '10px',
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #DAD8E5',
+                color: '#2B2A33',
+                fontSize: '13px',
+                fontWeight: 500,
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
                 cursor: 'pointer'
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f8fafc'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#ffffff'; }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F4F1FD'; e.currentTarget.style.borderColor = '#C9C2F5'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; e.currentTarget.style.borderColor = '#DAD8E5'; }}
             >
-              <BookOpen size={15} style={{ color: '#64748b' }} />
-              Legenda &amp; Handleiding
+              <BookOpen size={15} style={{ color: '#440099' }} />
+              Help en legenda
             </button>
 
-            <div style={{ width: '1px', height: '22px', backgroundColor: '#e2e8f0', margin: '0 4px' }}></div>
-
             {/* User Profile */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', paddingLeft: '6px' }}>
               <div style={{
-                width: '32px',
-                height: '32px',
+                width: '36px',
+                height: '36px',
                 borderRadius: '50%',
-                backgroundColor: '#1e293b',
+                backgroundColor: '#1C1B22',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: 'white',
-                fontWeight: 700,
-                fontSize: '13px'
+                color: '#FFFFFF',
+                fontWeight: 500,
+                fontSize: '14px'
               }}>
                 {currentUser.avatar}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{currentUser.name}</span>
-                <span style={{ fontSize: '11px', color: '#64748b' }}>
-                  {currentUser.role === 'admin' ? 'Beheerder' : (currentUser.role === 'medewerker' ? 'Medewerker' : currentUser.subscription)}
+                <span style={{ fontSize: '13.5px', fontWeight: 500, color: '#1C1B22', lineHeight: 1.25 }}>
+                  {currentUser.name}
+                </span>
+                <span style={{ fontSize: '12px', color: '#5E5C6E', lineHeight: 1.25 }}>
+                  {currentUser.role === 'admin'
+                    ? 'Beheerder'
+                    : (currentUser.role === 'medewerker'
+                      ? 'Medewerker'
+                      : normalizePlanLabel(activeClient?.subscription || currentUser.subscription))}
                 </span>
               </div>
               <button
+                type="button"
                 onClick={handleLogout}
                 title="Uitloggen"
                 style={{
-                  padding: '7px',
-                  borderRadius: '8px',
-                  color: '#64748b',
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '10px',
+                  color: '#5E5C6E',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer'
                 }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F6F6F9'; e.currentTarget.style.color = '#1C1B22'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = '#5E5C6E'; }}
               >
                 <LogOut size={16} />
               </button>

@@ -2,6 +2,26 @@ import React from 'react';
 
 const RELEASES = [
   {
+    version: 'v2.8',
+    date: '9 december 2026',
+    nieuw: [
+      'Wachtwoord vergeten & uitnodigingsmails: gebruikers kunnen op het inlogscherm zelf een wachtwoordreset aanvragen, en bij het aanmaken of bijwerken van klanten en medewerkers kun je een uitnodigingsmail sturen zodat zij zelf hun wachtwoord instellen.',
+      'Projectbrede grafiek "Ontwikkeling over tijd" en samenvattingsbalk: zie boven het promptoverzicht direct het verloop van je AI-zichtbaarheid en gemiddelde positie ten opzichte van de 0-meting, inclusief een korte toelichting op de grootste verschuiving.',
+      '6 LLM-iconen per AI-zoekmachine en verloop-sparkline per prompt: zie aan de icoontjes (ChatGPT, Gemini, AI Overviews, AI Mode, Perplexity en Claude) direct in welke AI\'s het merk in kleur oplicht, waar het niet wordt genoemd (grijs) en of er een meting ontbreekt (gestreept).',
+      'Uitklapbaar 3-koloms detailpaneel per prompt: bekijk met één klik de status en het volledige antwoord per AI, de top 3 vaakst genoemde concurrenten en de bronnen die de AI raadpleegt.'
+    ],
+    verbeterd: [
+      'Volledig vernieuwd, rustig dashboardontwerp: een strakke witte sidebar op een lichte achtergrond met vlakke kaarten, waarbij het Saleswizard-paars terugkomt in iconen, knoppen en actieve accenten.',
+      'Betekenisvollere kerncijfers: het oude "Vermeld in AI"-getal en "Losse prompts" zijn vervangen door AI-zichtbaarheid (%), Gemiddelde positie, Prompts met vermelding en Andere merken genoemd — elk vergeleken met de 0-meting.',
+      'Prompts gegroepeerd in losse tabelkaarten per zoekterm met een eigen subtotaal, gemiddelde positie en duidelijke trendindicatie (▲ groen, ▼ rood, = gelijk) in plaats van dubbele breuken.',
+      'Score-afhankelijke randkleuren rond de genoemde AI-iconen (sterk, matig of beperkt) en uniforme weergave van alle posities met één decimaal (bijv. #3,0 en #2,8).'
+    ],
+    opgelost: [
+      'Bij het aanmaken van een klantaccount wordt niet langer automatisch het eerste project vooraf aangevinkt.',
+      'Dubbele legendaknoppen verwijderd en pakketlabels (AI Starter, AI Pro en AI Enterprise) overal in de bovenbalk en projectweergave gelijkgetrokken.'
+    ]
+  },
+  {
     version: 'v2.7',
     date: '1 december 2026',
     nieuw: [
@@ -111,37 +131,45 @@ export default function WhatsNew({ currentUser }) {
   }
 
   return (
-    <div className="fade-in" style={{ padding: '40px 48px', backgroundColor: '#ffffff', minHeight: '100%' }}>
-      <div style={{ maxWidth: '720px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '36px' }}>
+    <div className="fade-in" style={{ padding: '32px 36px 64px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
+      <div style={{ maxWidth: '820px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '22px' }}>
 
-        {/* Simple Minimal Header */}
-        <div style={{ borderBottom: '1px solid #e5e7eb', paddingBottom: '20px' }}>
-          <h2 style={{ fontSize: '22px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-            What&apos;s New
+        <div>
+          <h2 style={{ fontSize: '28px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em', margin: 0 }}>
+            What&apos;s new
           </h2>
-          <p style={{ fontSize: '13.5px', color: '#64748b', margin: '6px 0 0 0' }}>
+          <p style={{ fontSize: '14px', color: '#5E5C6E', margin: '6px 0 0 0' }}>
             Overzicht van nieuwe functies, verbeteringen en opgeloste punten in GEO Wizard.
           </p>
         </div>
 
-        {/* Clean Release List */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '36px' }}>
-          {RELEASES.map((rel, rIdx) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {RELEASES.map((rel) => (
             <div
               key={rel.version}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '16px',
-                paddingBottom: rIdx < RELEASES.length - 1 ? '32px' : 0,
-                borderBottom: rIdx < RELEASES.length - 1 ? '1px solid #f1f5f9' : 'none'
+                padding: '22px 24px',
+                borderRadius: '12px',
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #E6E5EE'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px' }}>
-                <span style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span style={{
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: '#440099',
+                  backgroundColor: '#F4F1FD',
+                  border: '1px solid #DCD7FA',
+                  padding: '2px 10px',
+                  borderRadius: '999px'
+                }}>
                   {rel.version}
                 </span>
-                <span style={{ fontSize: '12.5px', color: '#94a3b8' }}>
+                <span style={{ fontSize: '13px', color: '#6B6979' }}>
                   {rel.date}
                 </span>
               </div>

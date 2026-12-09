@@ -13,52 +13,60 @@ const LEGEND_STATUS_ITEMS = [
         color: '#0f172a',
         backgroundColor: '#ffffff',
         border: '1px solid #e2e8f0',
+        padding: '4px 10px',
+        borderRadius: '6px',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '5px',
+        whiteSpace: 'nowrap'
+      }}>
+        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#16a34a' }} />
+        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#16a34a' }} />
+        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#16a34a' }} />
+        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#16a34a' }} />
+        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#cbd5e1' }} />
+        <span style={{ width: '8px', height: '8px', borderRadius: '50%', border: '1.5px dashed #cbd5e1', boxSizing: 'border-box' }} />
+      </span>
+    ),
+    meaning: 'De 6 AI-bolletjes (ChatGPT, Gemini, AI Overviews, AI Mode, Perplexity en Claude). De kleur toont de score: groen = sterk (≥60%), oranje = matig (30–59%), rood = beperkt (<30%). Grijs = niet vermeld; open cirkel = geen meting.'
+  },
+  {
+    badge: (
+      <span style={{
+        fontSize: '11.5px',
+        fontWeight: 700,
+        color: '#0f172a',
+        backgroundColor: '#f8fafc',
+        border: '1px solid #e2e8f0',
+        padding: '2px 9px',
+        borderRadius: '6px',
+        whiteSpace: 'nowrap'
+      }}>
+        #2,8
+      </span>
+    ),
+    meaning: 'Uw gemiddelde plek in het AI-antwoord op de momenten dat uw merk genoemd wordt (#1,0 = helemaal bovenaan als eerste aanbevolen).'
+  },
+  {
+    badge: (
+      <span style={{
+        fontSize: '11.5px',
+        fontWeight: 700,
+        backgroundColor: '#ffffff',
+        border: '1px solid #e2e8f0',
         padding: '2px 9px',
         borderRadius: '6px',
         display: 'inline-flex',
         alignItems: 'center',
-        gap: '6px',
+        gap: '8px',
         whiteSpace: 'nowrap'
       }}>
-        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#47ca9b' }} />
-        Vermeld (#1)
+        <span style={{ color: '#15803d' }}>▲ 2→4</span>
+        <span style={{ color: '#dc2626' }}>▼ 5→3</span>
+        <span style={{ color: '#64748b', fontWeight: 500 }}>= 3→3</span>
       </span>
     ),
-    meaning: 'Uw merk wordt genoemd in het AI-antwoord. Het getal tussen haakjes is de plek in de aanbevelingsvolgorde (#1 = als eerste genoemd).'
-  },
-  {
-    badge: (
-      <span style={{
-        fontSize: '11px',
-        fontWeight: 500,
-        color: '#64748b',
-        backgroundColor: '#f8fafc',
-        border: '1px solid #e2e8f0',
-        padding: '2px 9px',
-        borderRadius: '6px',
-        whiteSpace: 'nowrap'
-      }}>
-        Niet vermeld
-      </span>
-    ),
-    meaning: 'De AI-zoekmachine heeft de vraag beantwoord, maar uw bedrijfsnaam of domein komt niet voor in dit antwoord.'
-  },
-  {
-    badge: (
-      <span style={{
-        fontSize: '11px',
-        fontWeight: 500,
-        color: '#64748b',
-        backgroundColor: '#f8fafc',
-        border: '1px solid #e2e8f0',
-        padding: '2px 9px',
-        borderRadius: '999px',
-        whiteSpace: 'nowrap'
-      }}>
-        0-meting: #2 · 4 merken · 6 bronnen
-      </span>
-    ),
-    meaning: 'Toont de startpositie bij de nulmeting, hoeveel merken/concurrenten in totaal genoemd zijn en hoeveel bronwebsites zijn geraadpleegd.'
+    meaning: 'Trend ten opzichte van de 0-meting: toont in één oogopslag of uw merk door meer (▲ groen), minder (▼ rood) of evenveel (= grijs) AI-zoekmachines wordt genoemd.'
   },
   {
     badge: (
@@ -66,20 +74,16 @@ const LEGEND_STATUS_ITEMS = [
         fontSize: '11px',
         fontWeight: 600,
         color: '#475569',
-        backgroundColor: '#ffffff',
+        backgroundColor: '#f8fafc',
         border: '1px solid #e2e8f0',
         padding: '2px 9px',
-        borderRadius: '6px',
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '6px',
+        borderRadius: '999px',
         whiteSpace: 'nowrap'
       }}>
-        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
-        Mislukt / Niet gemeten
+        Top 3 concurrenten &amp; bronnen
       </span>
     ),
-    meaning: 'Een AI-zoekmachine reageerde tijdelijk niet tijdens de meting. Dit resultaat telt niet negatief mee in uw zichtbaarheidsscore.'
+    meaning: 'Klik een prompt-rij open om direct het antwoord per AI, de top 3 genoemde concurrenten en alle gebruikte bronwebsites te bekijken.'
   }
 ];
 

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import {
-  ChevronDown, ChevronUp, LayoutDashboard, Search, Eye,
-  Settings, Award, RefreshCw, BarChart2, Compass, AlertCircle,
-  HelpCircle, Sliders, Users, Key, ExternalLink, LogOut, ShieldCheck, Coins, FileText, NewReleases, Globe
+  ChevronDown, ChevronUp, LayoutDashboard, Award,
+  Compass, HelpCircle, Settings, Users, ExternalLink, Coins, FileText, NewReleases, Globe
 } from 'lucide-react';
 
 const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size = 20, style = {} }) => {
@@ -19,14 +18,14 @@ const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size =
       <div style={{
         width: `${size}px`,
         height: `${size}px`,
-        borderRadius: '4px',
-        backgroundColor: fallbackBg || '#f3f4f6',
-        color: fallbackColor || 'white',
+        borderRadius: '6px',
+        backgroundColor: fallbackBg || '#F4F1FD',
+        color: fallbackColor || '#440099',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        fontSize: `${Math.max(10, size - 12)}px`,
-        fontWeight: 700,
+        fontSize: `${Math.max(10, size - 11)}px`,
+        fontWeight: 600,
         ...style
       }}>
         {fallbackLabel ? fallbackLabel.charAt(0).toUpperCase() : '?'}
@@ -42,7 +41,7 @@ const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size =
       style={{
         width: `${size}px`,
         height: `${size}px`,
-        borderRadius: '4px',
+        borderRadius: '5px',
         objectFit: 'contain',
         ...style
       }}
@@ -56,47 +55,111 @@ export default function Sidebar({
   currentUser,
   activeWorkspace,
   onWorkspaceChange,
-  onLogout,
   clients = [],
   onOpenGuide,
-  onStartTour
 }) {
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false);
   const isStaff = currentUser.role === 'medewerker' || currentUser.role === 'admin';
 
   const brandReportItems = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'overview', label: 'Prompts en zoektermen', icon: LayoutDashboard },
     { id: 'report', label: 'Rapportage', icon: FileText }
   ];
 
   const generalItems = isStaff
     ? [
       { id: 'prompt_research', label: 'AI Prompt Research', icon: Compass },
-      { id: 'llm_costs', label: 'DataForSEO Kosten', icon: Coins },
-      { id: 'whats_new', label: "What's New", icon: NewReleases, badge: 'v2.7' }
+      { id: 'llm_costs', label: 'DataForSEO kosten', icon: Coins },
+      { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.8' }
     ]
     : [];
 
-  // Admin menu links vary by role
-  const getAdminItems = () => {
-    if (isStaff) {
-      return [
-        { id: 'client_admin', label: 'Projects', icon: LayoutDashboard },
-        { id: 'users', label: 'Gebruikers & Toegang', icon: Users }
-      ];
-    }
-    return [
-      { id: 'account_plan', label: 'Account & Plan', icon: Settings }
+  const adminItems = isStaff
+    ? [
+      { id: 'client_admin', label: 'Projecten', icon: Globe },
+      { id: 'users', label: 'Gebruikers en toegang', icon: Users }
+    ]
+    : [
+      { id: 'account_plan', label: 'Account en pakket', icon: Settings }
     ];
-  };
 
-  const adminItems = getAdminItems();
+  const canSwitchWorkspace = isStaff || (clients && clients.length > 1);
+
+  const renderNavItem = (item, onClickOverride = null) => {
+    const Icon = item.icon;
+    const isActive = activeTab === item.id || (item.id === 'overview' && activeTab === 'keywords');
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => {
+          if (onClickOverride) {
+            onClickOverride();
+          } else {
+            setActiveTab(item.id);
+          }
+        }}
+        style={{
+          width: '100%',
+          padding: '9px 12px',
+          borderRadius: '10px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          fontSize: '13.5px',
+          fontWeight: isActive ? 600 : 400,
+          color: isActive ? '#1C1B22' : '#5E5C6E',
+          backgroundColor: isActive ? '#F4F1FD' : 'transparent',
+          border: isActive ? '1px solid #E5E0FA' : '1px solid transparent',
+          textAlign: 'left',
+          cursor: 'pointer',
+          transition: 'all 0.14s ease'
+        }}
+        onMouseEnter={(e) => {
+          if (!isActive) {
+            e.currentTarget.style.backgroundColor = '#F6F6F9';
+            e.currentTarget.style.color = '#1C1B22';
+          }
+        }}
+        onMouseLeave={(e) => {
+          if (!isActive) {
+            e.currentTarget.style.backgroundColor = 'transparent';
+            e.currentTarget.style.color = '#5E5C6E';
+          }
+        }}
+      >
+        <Icon
+          size={17}
+          style={{
+            color: isActive ? '#440099' : '#7D7896',
+            flexShrink: 0
+          }}
+        />
+        <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {item.label}
+        </span>
+        {item.badge && (
+          <span style={{
+            fontSize: '11px',
+            padding: '1px 7px',
+            borderRadius: '999px',
+            backgroundColor: '#F4F1FD',
+            color: '#440099',
+            border: '1px solid #DCD7FA',
+            fontWeight: 600
+          }}>
+            {item.badge}
+          </span>
+        )}
+      </button>
+    );
+  };
 
   return (
     <aside style={{
       width: 'var(--sidebar-width)',
-      backgroundColor: 'var(--bg-sidebar)',
-      color: 'var(--text-light)',
+      backgroundColor: '#FFFFFF',
+      color: '#1C1B22',
       display: 'flex',
       flexDirection: 'column',
       height: '100vh',
@@ -104,124 +167,152 @@ export default function Sidebar({
       left: 0,
       top: 0,
       zIndex: 100,
-      borderRight: '1px solid rgba(255, 255, 255, 0.05)',
+      borderRight: '1px solid #E6E5EE',
       overflowY: 'auto'
     }} className="sidebar-nav">
 
       {/* Saleswizard Brand Header */}
       <div style={{
-        padding: '22px 20px',
+        height: 'var(--header-height)',
+        padding: '0 20px',
         display: 'flex',
         alignItems: 'center',
         gap: '11px',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.06)'
+        borderBottom: '1px solid #E6E5EE',
+        flexShrink: 0
       }}>
         <div style={{
           width: '32px',
           height: '32px',
           backgroundColor: '#440099',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
-          borderRadius: '7px',
+          borderRadius: '9px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#ffffff',
-          fontWeight: 800,
-          fontSize: '16px',
-          fontFamily: "'Outfit', sans-serif"
+          color: '#FFFFFF',
+          fontWeight: 700,
+          fontSize: '15px',
+          flexShrink: 0
         }}>
           S
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <span style={{
-            fontSize: '16px',
-            fontFamily: "'Outfit', sans-serif",
-            fontWeight: 700,
-            letterSpacing: '-0.3px',
-            color: '#ffffff'
+            fontSize: '15px',
+            fontWeight: 600,
+            letterSpacing: '-0.01em',
+            color: '#1C1B22',
+            lineHeight: 1.2
           }}>
             Saleswizard
           </span>
           <span style={{
-            fontSize: '10px',
-            fontWeight: 600,
-            color: 'rgba(255, 255, 255, 0.45)',
-            letterSpacing: '0.6px',
-            marginTop: '-1px'
+            fontSize: '11.5px',
+            fontWeight: 400,
+            color: '#5E5C6E',
+            marginTop: '1px'
           }}>
             GEO Wizard
           </span>
         </div>
       </div>
 
-      {/* Workspace Selector (Enabled for Staff or multi-project Klant, Locked for single-project Klant) */}
-      <div data-tour="sidebar-workspace" style={{ padding: '16px 16px 8px', position: 'relative' }}>
+      {/* Workspace Selector */}
+      <div data-tour="sidebar-workspace" style={{ padding: '16px 14px 8px', position: 'relative' }}>
         <button
+          type="button"
           onClick={() => {
-            if (isStaff || (clients && clients.length > 1)) {
+            if (canSwitchWorkspace) {
               setIsWorkspaceOpen(!isWorkspaceOpen);
             }
           }}
-          disabled={!(isStaff || (clients && clients.length > 1))}
+          disabled={!canSwitchWorkspace}
           style={{
             width: '100%',
             padding: '10px 12px',
-            borderRadius: 'var(--border-radius-sm)',
-            backgroundColor: 'rgba(255, 255, 255, 0.04)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            borderRadius: '10px',
+            backgroundColor: '#FAFAFC',
+            border: '1px solid #E6E5EE',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'between',
-            gap: '8px',
+            gap: '10px',
             textAlign: 'left',
-            cursor: (isStaff || (clients && clients.length > 1)) ? 'pointer' : 'default'
+            cursor: canSwitchWorkspace ? 'pointer' : 'default'
           }}
           onMouseEnter={(e) => {
-            if (isStaff || (clients && clients.length > 1)) e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)';
+            if (canSwitchWorkspace) e.currentTarget.style.borderColor = '#C9C2F5';
           }}
           onMouseLeave={(e) => {
-            if (isStaff || (clients && clients.length > 1)) e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.04)';
+            if (canSwitchWorkspace) e.currentTarget.style.borderColor = '#E6E5EE';
           }}
         >
-          <FaviconImage
-            domain={activeWorkspace}
-            fallbackLabel={activeWorkspace || 'P'}
-            fallbackBg="#334155"
-            fallbackColor="white"
-            size={24}
-          />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '9px', color: 'rgba(255,255,255,0.4)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              {isStaff ? 'Actief Project' : 'Uw Project'}
+          {activeWorkspace ? (
+            <FaviconImage
+              domain={activeWorkspace}
+              fallbackLabel={activeWorkspace}
+              fallbackBg="#F4F1FD"
+              fallbackColor="#440099"
+              size={22}
+            />
+          ) : (
+            <div style={{
+              width: '22px',
+              height: '22px',
+              borderRadius: '6px',
+              backgroundColor: '#F4F1FD',
+              color: '#440099',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0
+            }}>
+              <Globe size={14} />
             </div>
-            <div style={{ fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: activeWorkspace ? 'white' : 'rgba(255,255,255,0.8)' }}>
-              {activeWorkspace || (isStaff ? 'Alle Projecten (Totaal)' : 'Geen project gekoppeld')}
+          )}
+
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: '11px', color: '#6B6979', fontWeight: 400, lineHeight: 1.2 }}>
+              {isStaff ? 'Actief project' : 'Uw project'}
+            </div>
+            <div style={{
+              fontSize: '13.5px',
+              fontWeight: 600,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              color: '#1C1B22',
+              marginTop: '1px'
+            }}>
+              {activeWorkspace || (isStaff ? 'Alle projecten' : 'Geen project gekoppeld')}
             </div>
           </div>
-          {(isStaff || (clients && clients.length > 1)) && (
-            isWorkspaceOpen ? <ChevronUp size={16} style={{ opacity: 0.6 }} /> : <ChevronDown size={16} style={{ opacity: 0.6 }} />
+          {canSwitchWorkspace && (
+            isWorkspaceOpen
+              ? <ChevronUp size={15} style={{ color: '#5E5C6E' }} />
+              : <ChevronDown size={15} style={{ color: '#5E5C6E' }} />
           )}
         </button>
 
         {/* Workspace Dropdown */}
-        {isWorkspaceOpen && (isStaff || (clients && clients.length > 1)) && (
+        {isWorkspaceOpen && canSwitchWorkspace && (
           <div style={{
             position: 'absolute',
             top: '100%',
-            left: 16,
-            right: 16,
-            backgroundColor: '#1d0840',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            borderRadius: '8px',
-            boxShadow: '0 10px 20px rgba(0,0,0,0.4)',
-            zIndex: 10,
+            left: 14,
+            right: 14,
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #E6E5EE',
+            borderRadius: '10px',
+            boxShadow: '0 12px 28px rgba(28, 27, 34, 0.08)',
+            zIndex: 20,
             marginTop: '4px',
             overflow: 'hidden',
-            maxHeight: '320px',
+            maxHeight: '300px',
             overflowY: 'auto'
           }}>
             {isStaff && (
               <button
+                type="button"
                 onClick={() => {
                   onWorkspaceChange(null);
                   setIsWorkspaceOpen(false);
@@ -232,331 +323,124 @@ export default function Sidebar({
                   textAlign: 'left',
                   fontSize: '13px',
                   fontWeight: !activeWorkspace ? 600 : 400,
-                  backgroundColor: !activeWorkspace ? 'rgba(255,255,255,0.08)' : 'transparent',
-                  color: !activeWorkspace ? '#ffffff' : 'rgba(255,255,255,0.8)',
+                  backgroundColor: !activeWorkspace ? '#F4F1FD' : '#FFFFFF',
+                  color: !activeWorkspace ? '#440099' : '#2B2A33',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
-                  borderBottom: '1px solid rgba(255, 255, 255, 0.06)'
+                  borderBottom: '1px solid #EEEDF3'
                 }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.08)'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = !activeWorkspace ? 'rgba(255,255,255,0.08)' : 'transparent'}
+                onMouseEnter={(e) => { if (activeWorkspace) e.currentTarget.style.backgroundColor = '#F6F6F9'; }}
+                onMouseLeave={(e) => { if (activeWorkspace) e.currentTarget.style.backgroundColor = '#FFFFFF'; }}
               >
-                <div style={{
-                  width: '18px',
-                  height: '18px',
-                  borderRadius: '4px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                  color: '#ffffff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '11px'
-                }}>
-                  <Globe size={13} />
-                </div>
+                <Globe size={14} style={{ color: '#440099' }} />
                 <span>Alle projecten</span>
               </button>
             )}
-            {clients.map((client) => (
-              <button
-                key={client.id || client.company}
-                onClick={() => {
-                  onWorkspaceChange(client.company);
-                  setIsWorkspaceOpen(false);
-                }}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  textAlign: 'left',
-                  fontSize: '13px',
-                  fontWeight: activeWorkspace === client.company ? 600 : 400,
-                  backgroundColor: activeWorkspace === client.company ? 'rgba(255,255,255,0.06)' : 'transparent',
-                  color: activeWorkspace === client.company ? 'white' : 'rgba(255,255,255,0.7)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px'
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.08)'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = activeWorkspace === client.company ? 'rgba(255,255,255,0.06)' : 'transparent'}
-              >
-                <FaviconImage
-                  domain={client.company}
-                  fallbackLabel={client.company}
-                  fallbackBg="rgba(255,255,255,0.1)"
-                  fallbackColor="white"
-                  size={16}
-                />
-                <span>{client.company}</span>
-              </button>
-            ))}
+            {clients.map((client) => {
+              const isSelected = activeWorkspace === client.company;
+              return (
+                <button
+                  type="button"
+                  key={client.id || client.company}
+                  onClick={() => {
+                    onWorkspaceChange(client.company);
+                    setIsWorkspaceOpen(false);
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '9px 12px',
+                    textAlign: 'left',
+                    fontSize: '13px',
+                    fontWeight: isSelected ? 600 : 400,
+                    backgroundColor: isSelected ? '#F4F1FD' : '#FFFFFF',
+                    color: isSelected ? '#440099' : '#2B2A33',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px'
+                  }}
+                  onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = '#F6F6F9'; }}
+                  onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.backgroundColor = '#FFFFFF'; }}
+                >
+                  <FaviconImage
+                    domain={client.company}
+                    fallbackLabel={client.company}
+                    fallbackBg="#F4F1FD"
+                    fallbackColor="#440099"
+                    size={16}
+                  />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {client.company}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
 
       {/* Navigation Groups */}
-      <div style={{ flex: 1, padding: '12px' }}>
-
-        {!activeWorkspace ? (
-          /* Staff Initial state menu (Projects, Users, DataForSEO Costs & What's New) */
+      <div style={{ flex: 1, padding: '8px 14px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+        {!activeWorkspace && isStaff ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+            <div style={{ padding: '6px 10px 4px', fontSize: '11.5px', fontWeight: 500, color: '#6B6979' }}>
+              Beheer
+            </div>
             {[
-              { id: 'client_admin', label: 'Projects', icon: LayoutDashboard },
-              { id: 'users', label: 'Gebruikers & Toegang', icon: Users },
-              { id: 'llm_costs', label: 'DataForSEO Kosten', icon: Coins },
-              { id: 'whats_new', label: "What's New", icon: NewReleases, badge: 'v2.7' }
-            ].map(nav => {
-              const NavIcon = nav.icon;
-              const isAct = activeTab === nav.id;
-              return (
-                <button
-                  key={nav.id}
-                  onClick={() => setActiveTab(nav.id)}
-                  style={{
-                    width: '100%',
-                    padding: '9px 12px',
-                    borderRadius: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    fontSize: '13px',
-                    fontWeight: isAct ? 600 : 400,
-                    color: isAct ? '#ffffff' : 'rgba(255,255,255,0.72)',
-                    backgroundColor: isAct ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
-                    textAlign: 'left',
-                    border: 'none',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <NavIcon size={17} style={{ color: isAct ? '#ffffff' : 'rgba(255,255,255,0.55)' }} />
-                  <span style={{ flex: 1 }}>{nav.label}</span>
-                  {nav.badge && (
-                    <span style={{
-                      fontSize: '10px',
-                      padding: '1px 6px',
-                      borderRadius: '6px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                      color: 'rgba(255, 255, 255, 0.8)',
-                      fontWeight: 600
-                    }}>
-                      {nav.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+              { id: 'client_admin', label: 'Projecten', icon: LayoutDashboard },
+              { id: 'users', label: 'Gebruikers en toegang', icon: Users },
+              { id: 'llm_costs', label: 'DataForSEO kosten', icon: Coins },
+              { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.8' }
+            ].map(nav => renderNavItem(nav))}
           </div>
         ) : (
-          /* Normal Project menus */
           <>
-            {/* BRAND REPORT SECTION */}
-            <div>
-              <div style={{
-                width: '100%',
-                padding: '8px',
-                fontSize: '10px',
-                fontWeight: 800,
-                color: 'rgba(255,255,255,0.4)',
-                textTransform: 'uppercase',
-                letterSpacing: '1px',
-                textAlign: 'left'
-              }}>
-                Brand Report
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              <div style={{ padding: '6px 10px 4px', fontSize: '11.5px', fontWeight: 500, color: '#6B6979' }}>
+                Dashboard
               </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', paddingLeft: '4px', marginTop: '4px' }}>
-                <div style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: '#cbd5e1',
-                  padding: '6px 8px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px'
-                }}>
-                  <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#47ca9b' }}></div>
-                  {activeWorkspace}
-                </div>
-                {brandReportItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => setActiveTab(item.id)}
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        borderRadius: 'var(--border-radius-sm)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px',
-                        fontSize: '13px',
-                        fontWeight: isActive ? 600 : 400,
-                        color: isActive ? '#ffffff' : 'rgba(255,255,255,0.68)',
-                        backgroundColor: isActive ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
-                        textAlign: 'left',
-                        cursor: 'pointer'
-                      }}
-                      onMouseEnter={(e) => {
-                        if (!isActive) e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.04)';
-                      }}
-                      onMouseLeave={(e) => {
-                        if (!isActive) e.currentTarget.style.backgroundColor = 'transparent';
-                      }}
-                    >
-                      <Icon size={16} style={{ color: isActive ? '#ffffff' : 'rgba(255,255,255,0.5)' }} />
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
+              {brandReportItems.map(item => renderNavItem(item))}
             </div>
 
-            {/* GENERAL SECTION */}
             {generalItems.length > 0 && (
-              <div style={{ marginTop: '18px' }}>
-                <div style={{
-                  padding: '8px',
-                  fontSize: '10px',
-                  fontWeight: 800,
-                  color: 'rgba(255,255,255,0.4)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '1px'
-                }}>
-                  General
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                <div style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 500, color: '#6B6979' }}>
+                  Tools en verbruik
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', paddingLeft: '4px', marginTop: '4px' }}>
-                  {generalItems.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => setActiveTab(item.id)}
-                        style={{
-                          width: '100%',
-                          padding: '8px 12px',
-                          borderRadius: 'var(--border-radius-sm)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '10px',
-                          fontSize: '13px',
-                          fontWeight: isActive ? 600 : 400,
-                          color: isActive ? '#ffffff' : 'rgba(255,255,255,0.68)',
-                          backgroundColor: isActive ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
-                          textAlign: 'left'
-                        }}
-                        onMouseEnter={(e) => {
-                          if (!isActive) e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.04)';
-                        }}
-                        onMouseLeave={(e) => {
-                          if (!isActive) e.currentTarget.style.backgroundColor = 'transparent';
-                        }}
-                      >
-                        <Icon size={16} style={{ color: isActive ? '#ffffff' : 'rgba(255,255,255,0.5)' }} />
-                        <span style={{ flex: 1 }}>{item.label}</span>
-                        {item.badge && (
-                          <span style={{
-                            fontSize: '10px',
-                            padding: '1px 6px',
-                            borderRadius: '6px',
-                            backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                            color: 'rgba(255, 255, 255, 0.8)',
-                            fontWeight: 600
-                          }}>
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                {generalItems.map(item => renderNavItem(item))}
               </div>
             )}
 
-            {/* ADMIN / ACCOUNT SECTION */}
-            <div style={{ marginTop: '18px' }}>
-              <div style={{
-                padding: '8px',
-                fontSize: '10px',
-                fontWeight: 800,
-                color: 'rgba(255,255,255,0.4)',
-                textTransform: 'uppercase',
-                letterSpacing: '1px'
-              }}>
-                {isStaff ? 'Admin' : 'Mijn Account'}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              <div style={{ padding: '4px 10px', fontSize: '11.5px', fontWeight: 500, color: '#6B6979' }}>
+                {isStaff ? 'Beheer' : 'Account'}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', paddingLeft: '4px', marginTop: '4px' }}>
-                {adminItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => {
-                        if (item.id === 'client_admin') {
-                          onWorkspaceChange(null);
-                        }
-                        setActiveTab(item.id);
-                      }}
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        borderRadius: 'var(--border-radius-sm)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px',
-                        fontSize: '13px',
-                        fontWeight: isActive ? 600 : 400,
-                        color: isActive ? '#ffffff' : 'rgba(255,255,255,0.68)',
-                        backgroundColor: isActive ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
-                        textAlign: 'left'
-                      }}
-                      onMouseEnter={(e) => {
-                        if (!isActive) e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.04)';
-                      }}
-                      onMouseLeave={(e) => {
-                        if (!isActive) e.currentTarget.style.backgroundColor = 'transparent';
-                      }}
-                    >
-                      <Icon size={16} style={{ color: isActive ? '#ffffff' : 'rgba(255,255,255,0.5)' }} />
-                      <span style={{ flex: 1 }}>{item.label}</span>
-                      {item.badge && (
-                        <span style={{
-                          fontSize: '10px',
-                          padding: '1px 6px',
-                          borderRadius: '6px',
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                          color: 'rgba(255, 255, 255, 0.8)',
-                          fontWeight: 600
-                        }}>
-                          {item.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+              {adminItems.map(item =>
+                renderNavItem(item, () => {
+                  if (item.id === 'client_admin') {
+                    onWorkspaceChange(null);
+                  }
+                  setActiveTab(item.id);
+                })
+              )}
             </div>
           </>
         )}
-
       </div>
 
-      {/* Handleiding & Rondleiding Quick Access in Sidebar */}
-      <div style={{ padding: '8px 16px 14px' }}>
+      {/* Help & Legenda Quick Access */}
+      <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <button
           type="button"
           onClick={() => onOpenGuide && onOpenGuide()}
           style={{
             width: '100%',
             padding: '9px 12px',
-            borderRadius: '6px',
-            backgroundColor: 'rgba(255, 255, 255, 0.03)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            color: 'rgba(255, 255, 255, 0.72)',
-            fontSize: '12px',
+            borderRadius: '10px',
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #DAD8E5',
+            color: '#2B2A33',
+            fontSize: '13px',
             fontWeight: 500,
             display: 'flex',
             alignItems: 'center',
@@ -564,61 +448,52 @@ export default function Sidebar({
             cursor: 'pointer',
             textAlign: 'left'
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.07)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.03)'; }}
+          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F4F1FD'; e.currentTarget.style.borderColor = '#C9C2F5'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; e.currentTarget.style.borderColor = '#DAD8E5'; }}
         >
-          <HelpCircle size={15} style={{ color: 'rgba(255,255,255,0.5)', flexShrink: 0 }} />
-          <span>Legenda &amp; Handleiding</span>
+          <HelpCircle size={16} style={{ color: '#440099', flexShrink: 0 }} />
+          <span>Help en legenda</span>
         </button>
-      </div>
 
-      {/* Trial CTA Widget (Show only for Klant) */}
-      {currentUser.role === 'klant' && (
-        <div style={{ padding: '16px' }}>
+        {currentUser.role === 'klant' && (
           <div style={{
-            background: 'linear-gradient(145deg, #1f143a, #130a27)',
-            border: '1px solid rgba(167, 139, 250, 0.15)',
-            borderRadius: 'var(--border-radius-md)',
-            padding: '16px',
-            position: 'relative'
+            backgroundColor: '#FAF9FE',
+            border: '1px solid #DCD7FA',
+            borderRadius: '12px',
+            padding: '14px'
           }}>
-            <h4 style={{ color: 'white', fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Award size={14} style={{ color: '#a78bfa' }} />
-              Improve visibility
-            </h4>
-            <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px', marginTop: '6px', lineHeight: '1.4' }}>
-              Book a 30-min call and we\'ll show you exactly how to track and improve your AI search visibility.
+            <div style={{ color: '#1C1B22', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Award size={15} style={{ color: '#440099' }} />
+              <span>Zichtbaarheid verhogen?</span>
+            </div>
+            <p style={{ color: '#5E5C6E', fontSize: '12px', marginTop: '4px', lineHeight: 1.45 }}>
+              Bespreek uw AI-resultaten en nieuwe kansen met uw Saleswizard specialist.
             </p>
             <a
               href="https://saleswizard.nl/contact"
               target="_blank"
               rel="noreferrer"
               style={{
-                marginTop: '12px',
+                marginTop: '10px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '6px',
-                backgroundColor: 'var(--brand-primary)',
-                color: 'white',
-                fontSize: '11px',
-                fontWeight: 700,
+                backgroundColor: '#440099',
+                color: '#FFFFFF',
+                fontSize: '12px',
+                fontWeight: 500,
                 padding: '8px 12px',
-                borderRadius: 'var(--border-radius-sm)',
-                textDecoration: 'none',
-                transition: 'background-color 0.2s'
+                borderRadius: '10px',
+                textDecoration: 'none'
               }}
-              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--brand-primary-hover)'}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'var(--brand-primary)'}
             >
-              Book a Demo
-              <ExternalLink size={10} />
+              Contact opnemen
+              <ExternalLink size={12} />
             </a>
           </div>
-        </div>
-      )}
-
-
+        )}
+      </div>
 
     </aside>
   );

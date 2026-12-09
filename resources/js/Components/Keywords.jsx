@@ -5,7 +5,7 @@ import { createTheme, ThemeProvider } from '@mui/material/styles';
 import PromptReport from './PromptReport';
 import {
   ChevronRight, ChevronDown, ChevronUp, Plus, Search, Trash2, Archive, RotateCcw,
-  Sparkles, Play, Edit2, X, AlertTriangle, Loader2,
+  Sparkles, Play, Edit2, X, AlertTriangle, AlertCircle, Info, Loader2,
   ArrowLeft, ArrowRight, Download, Share2, RotateCw, RefreshCw, FileText, History, Check, BookOpen, HelpCircle
 } from 'lucide-react';
 
@@ -77,11 +77,405 @@ const TermTooltip = ({ label, title, text }) => {
   );
 };
 
-const formatPosShort = (pos) => {
-  if (pos === null || pos === undefined || pos === '' || pos === '-') return null;
-  const cleaned = String(pos).trim().replace(/^#/, '');
+const parsePositionFloat = (pos) => {
+  if (pos === null || pos === undefined || pos === '' || pos === '-' || pos === '—') return null;
+  const cleaned = String(pos).trim().replace(/^pos\.?\s*/i, '').replace(/^#/, '').replace(',', '.');
   if (!cleaned || cleaned === '-') return null;
-  return `Pos. #${cleaned}`;
+  const num = Number(cleaned);
+  if (Number.isNaN(num) || num <= 0) return null;
+  return num;
+};
+
+const formatPositionHash = (pos) => {
+  const num = parsePositionFloat(pos);
+  if (num === null) return null;
+  return `#${num.toFixed(1).replace('.', ',')}`;
+};
+
+const formatPosShort = (pos) => {
+  const hash = formatPositionHash(pos);
+  return hash ? `Pos. ${hash}` : null;
+};
+
+const getVisibilityScoreTheme = (mentions, measuredModels) => {
+  const mCount = Math.max(0, Number(mentions || 0));
+  const mTotal = Math.max(0, Number(measuredModels || 0));
+  if (mCount <= 0 || mTotal <= 0) {
+    return {
+      pct: 0,
+      dotColor: '#C9C7D4',
+      textColor: '#6B6979',
+      bg: '#FAFAFC',
+      border: '#E6E5EE',
+      tier: 'none',
+      label: 'Niet genoemd'
+    };
+  }
+  const pct = Math.round((mCount / mTotal) * 100);
+  if (pct >= 60) {
+    return {
+      pct,
+      dotColor: '#12805C',
+      textColor: '#0B5E43',
+      bg: '#EAF6F0',
+      border: '#BFE3D0',
+      tier: 'good',
+      label: 'Sterk'
+    };
+  }
+  if (pct >= 30) {
+    return {
+      pct,
+      dotColor: '#D97706',
+      textColor: '#92400E',
+      bg: '#FFF7E8',
+      border: '#F1DDB3',
+      tier: 'medium',
+      label: 'Matig'
+    };
+  }
+  return {
+    pct,
+    dotColor: '#B42318',
+    textColor: '#B42318',
+    bg: '#FEF2F2',
+    border: '#FECACA',
+    tier: 'low',
+    label: 'Beperkt'
+  };
+};
+
+const CORE_AI_ENGINES = [
+  { id: 'chatgpt', short: 'ChatGPT', name: 'OpenAI ChatGPT' },
+  { id: 'gemini', short: 'Gemini', name: 'Google Gemini' },
+  { id: 'aioverviews', short: 'AI Overviews', name: 'Google AI Overviews' },
+  { id: 'aimode', short: 'AI Mode', name: 'Google AI Mode' },
+  { id: 'perplexity', short: 'Perplexity', name: 'Perplexity AI' },
+  { id: 'claude', short: 'Claude', name: 'Anthropic Claude' }
+];
+
+const isEngineEntryUnavailable = (entry) => {
+  if (!entry) return true;
+  const methodLower = String(entry.method || '').toLowerCase();
+  const summaryLower = String(entry.summary || '').toLowerCase().trim();
+  return Boolean(
+    entry.isSimulated ||
+    entry.fallbackUsed ||
+    entry.failed ||
+    entry.available === false ||
+    methodLower.includes('simulator') ||
+    methodLower.includes('niet gemeten') ||
+    summaryLower.startsWith('[simulator]')
+  );
+};
+
+const ENGINE_FAVICON_DOMAINS = {
+  chatgpt: 'openai.com',
+  gemini: 'gemini.google.com',
+  aioverviews: 'google.com',
+  perplexity: 'perplexity.ai',
+  claude: 'claude.ai',
+  copilot: 'copilot.microsoft.com',
+  meta: 'meta.ai'
+};
+
+const renderEngineBadgeIcon = (engineId, size = 13, extraStyle = {}) => {
+  if (engineId === 'aimode') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-label="AI Mode"
+        style={{ display: 'block', flexShrink: 0, ...extraStyle }}
+      >
+        <circle cx="10.5" cy="10.5" r="7" stroke="#4285F4" strokeWidth="2.3" />
+        <line x1="15.7" y1="15.7" x2="21" y2="21" stroke="#34A853" strokeWidth="2.4" strokeLinecap="round" />
+        <path
+          d="M10.5 6.3L11.65 9.35L14.7 10.5L11.65 11.65L10.5 14.7L9.35 11.65L6.3 10.5L9.35 9.35L10.5 6.3Z"
+          fill="#FBBC05"
+        />
+      </svg>
+    );
+  }
+
+  const domain = ENGINE_FAVICON_DOMAINS[engineId] || 'google.com';
+  return (
+    <img
+      src={`https://www.google.com/s2/favicons?domain=${domain}&sz=48`}
+      alt={engineId}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: '3px',
+        objectFit: 'contain',
+        display: 'block',
+        flexShrink: 0,
+        ...extraStyle
+      }}
+    />
+  );
+};
+
+const EngineDotsIndicator = ({ prompt, showSubtext = true }) => {
+  const [hoverInfo, setHoverInfo] = useState(null);
+  const mData = prompt?.modelMentions || null;
+  const hasModelMap = mData && typeof mData === 'object' && Object.keys(mData).length > 0;
+
+  const states = CORE_AI_ENGINES.map((eng) => {
+    if (hasModelMap) {
+      const entry = mData[eng.id];
+      const unavailable = !(eng.id in mData) || isEngineEntryUnavailable(entry);
+      const mentioned = !unavailable && Boolean(entry?.mentioned);
+      const posHash = mentioned ? formatPositionHash(entry?.position) : null;
+      return { ...eng, unavailable, mentioned, posHash };
+    }
+    const fallbackEngines = Array.isArray(prompt?.engines) ? prompt.engines : [];
+    const mentioned = fallbackEngines.includes(eng.id);
+    const totalM = Number(prompt?.totalModels || 0);
+    const unavailable = totalM === 0;
+    return { ...eng, unavailable, mentioned: !unavailable && mentioned, posHash: null };
+  });
+
+  const liveMeasured = states.filter(s => !s.unavailable).length;
+  const unmeasuredCount = states.length - liveMeasured;
+  const liveMentioned = states.filter(s => s.mentioned).length;
+  const scoreTheme = getVisibilityScoreTheme(liveMentioned, liveMeasured);
+
+  const handleEnter = (e, activeId = null) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const tooltipWidth = 248;
+    const preferBelow = rect.top < 150;
+    const left = Math.max(12, Math.min(window.innerWidth - tooltipWidth - 12, rect.left + rect.width / 2 - tooltipWidth / 2));
+    const top = preferBelow ? rect.bottom + 8 : rect.top - 8;
+    setHoverInfo({ left, top, preferBelow, width: tooltipWidth, activeId });
+  };
+
+  return (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      onMouseLeave={() => setHoverInfo(null)}
+      style={{
+        display: 'inline-flex',
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+        gap: '4px',
+        cursor: 'default'
+      }}
+    >
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+        {states.map((st) => {
+          const isUnmeasured = st.unavailable;
+          const isMent = st.mentioned;
+          const isActiveHover = hoverInfo?.activeId === st.id;
+          return (
+            <span
+              key={st.id}
+              onMouseEnter={(e) => handleEnter(e, st.id)}
+              style={{
+                width: '22px',
+                height: '22px',
+                borderRadius: '50%',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                backgroundColor: isUnmeasured
+                  ? 'transparent'
+                  : (isMent ? scoreTheme.bg : '#F8F8FB'),
+                border: isUnmeasured
+                  ? '1.5px dashed #C9C7D4'
+                  : (isMent ? `1.5px solid ${scoreTheme.dotColor}` : '1px solid #E2E0EC'),
+                boxSizing: 'border-box',
+                transform: isActiveHover ? 'translateY(-1px) scale(1.06)' : 'none',
+                transition: 'transform 0.12s ease, border-color 0.12s ease'
+              }}
+            >
+              {renderEngineBadgeIcon(st.id, 13, {
+                filter: isMent ? 'none' : 'grayscale(100%)',
+                opacity: isUnmeasured ? 0.22 : (isMent ? 1 : 0.34)
+              })}
+            </span>
+          );
+        })}
+      </div>
+
+      {showSubtext && (
+        <span style={{
+          fontSize: '12px',
+          color: '#6B6979',
+          lineHeight: 1.2,
+          fontVariantNumeric: 'tabular-nums'
+        }}>
+          {liveMeasured === 0
+            ? 'Nog geen meting'
+            : `${liveMentioned} van ${liveMeasured}${unmeasuredCount > 0 ? ` · ${unmeasuredCount} niet gemeten` : ''}`}
+        </span>
+      )}
+
+      {hoverInfo && typeof document !== 'undefined' && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            left: `${hoverInfo.left}px`,
+            top: `${hoverInfo.top}px`,
+            transform: hoverInfo.preferBelow ? 'none' : 'translateY(-100%)',
+            width: `${hoverInfo.width}px`,
+            backgroundColor: '#1C1B22',
+            color: '#ffffff',
+            padding: '10px 12px',
+            borderRadius: '10px',
+            boxShadow: '0 10px 25px rgba(28, 27, 34, 0.24)',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            zIndex: 99999,
+            pointerEvents: 'none',
+            fontSize: '11.5px',
+            lineHeight: 1.45
+          }}
+        >
+          <div style={{ fontWeight: 600, color: '#EEEDF3', marginBottom: '6px', display: 'flex', justifyContent: 'space-between' }}>
+            <span>Vermeld per AI</span>
+            <span style={{ color: liveMentioned > 0 ? '#6EE7B7' : '#9E9CAB' }}>
+              {liveMentioned} van {liveMeasured}
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {states.map((st) => (
+              <div
+                key={st.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontWeight: hoverInfo.activeId === st.id ? 600 : 400,
+                  color: hoverInfo.activeId === st.id ? '#ffffff' : '#D5D4DF'
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  {renderEngineBadgeIcon(st.id, 13, {
+                    filter: st.mentioned ? 'none' : 'grayscale(100%)',
+                    opacity: st.unavailable ? 0.35 : (st.mentioned ? 1 : 0.55)
+                  })}
+                  <span>{st.short}</span>
+                </span>
+                <span style={{
+                  color: st.unavailable ? '#8C8A99' : (st.mentioned ? '#6EE7B7' : '#9E9CAB'),
+                  fontWeight: st.mentioned ? 600 : 400
+                }}>
+                  {st.unavailable
+                    ? 'Niet gemeten'
+                    : (st.mentioned ? `Genoemd${st.posHash ? ` · ${st.posHash}` : ''}` : 'Niet genoemd')}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>,
+        document.body
+      )}
+    </div>
+  );
+};
+
+const PromptSparkline = ({ history = [], currentItem = null }) => {
+  const rawPoints = (Array.isArray(history) ? history : []).map((h) => {
+    const mCount = Math.max(0, Number(h?.totalMentions ?? (h?.mentioned ? 1 : 0)));
+    const mTotal = Math.max(1, Number(h?.totalModels ?? 6));
+    return Math.round((mCount / mTotal) * 100);
+  });
+
+  if (currentItem) {
+    const cCount = Math.max(0, Number(currentItem?.totalMentions ?? (currentItem?.mentioned ? 1 : 0)));
+    const cTotal = Math.max(1, Number(currentItem?.totalModels ?? 6));
+    const currVal = Math.round((cCount / cTotal) * 100);
+    if (rawPoints.length === 0) {
+      rawPoints.push(currVal, currVal);
+    } else if (rawPoints.length === 1) {
+      rawPoints.push(currVal);
+    }
+  }
+
+  const pts = rawPoints.length >= 2 ? rawPoints : [0, 0];
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const stroke = last > first ? '#12805C' : (last < first ? '#B42318' : '#8C8A99');
+
+  const w = 64;
+  const h = 20;
+  const padY = 3;
+  const minVal = Math.min(...pts, 0);
+  const maxVal = Math.max(...pts, 100);
+  const span = Math.max(1, maxVal - minVal);
+
+  const coords = pts.map((v, idx) => {
+    const x = (idx / Math.max(1, pts.length - 1)) * (w - 4) + 2;
+    const y = h - padY - ((v - minVal) / span) * (h - padY * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: 'block', overflow: 'visible' }} aria-hidden="true">
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={coords}
+      />
+    </svg>
+  );
+};
+
+const formatPromptTrendInfo = (currItem, baseItem) => {
+  const currMentions = Math.max(0, Number(currItem?.totalMentions ?? (currItem?.mentioned ? 1 : 0)));
+  const baseMentions = baseItem
+    ? Math.max(0, Number(baseItem?.totalMentions ?? (baseItem?.mentioned ? 1 : 0)))
+    : currMentions;
+  const currModels = Math.max(0, Number(currItem?.totalModels ?? 0));
+  const baseModels = baseItem ? Math.max(0, Number(baseItem?.totalModels ?? currModels)) : currModels;
+  const currPos = formatPositionHash(currItem?.position);
+  const basePos = formatPositionHash(baseItem?.position);
+  const currPosNum = parsePositionFloat(currItem?.position);
+  const basePosNum = parsePositionFloat(baseItem?.position);
+
+  const tooltip = `0-meting: ${baseMentions}/${baseModels || 6} AI's${basePos ? ` (${basePos})` : ''} → Nu: ${currMentions}/${currModels || 6} AI's${currPos ? ` (${currPos})` : ''}`;
+
+  if (currMentions > baseMentions) {
+    return {
+      symbol: '▲',
+      label: `${baseMentions} → ${currMentions} AI's`,
+      color: '#12805C',
+      direction: 'up',
+      tooltip
+    };
+  }
+  if (currMentions < baseMentions) {
+    return {
+      symbol: '▼',
+      label: `${baseMentions} → ${currMentions} AI's`,
+      color: '#B42318',
+      direction: 'down',
+      tooltip
+    };
+  }
+  if (currMentions > 0 && currPosNum !== null && basePosNum !== null && Math.abs(currPosNum - basePosNum) >= 0.05) {
+    return {
+      symbol: '=',
+      label: `${currMentions} ${currMentions === 1 ? 'AI' : "AI's"} · pos. ${basePos} → ${currPos}`,
+      color: '#5E5C6E',
+      direction: 'same',
+      tooltip
+    };
+  }
+  return {
+    symbol: '=',
+    label: 'gelijk',
+    color: '#5E5C6E',
+    direction: 'same',
+    tooltip
+  };
 };
 
 const formatPromptMentionBadge = (item) => {
@@ -110,6 +504,12 @@ const formatBaselineInline = (baseItem) => {
   return 'Vermeld';
 };
 
+const EN_TO_NL_MONTH = {
+  jan: 'jan', feb: 'feb', mar: 'mrt', mrt: 'mrt', apr: 'apr',
+  may: 'mei', mei: 'mei', jun: 'jun', jul: 'jul', aug: 'aug',
+  sep: 'sep', oct: 'okt', okt: 'okt', nov: 'nov', dec: 'dec'
+};
+
 const compactDutchDate = (rawStr) => {
   if (!rawStr) return '';
   const s = String(rawStr).trim();
@@ -122,9 +522,342 @@ const compactDutchDate = (rawStr) => {
   }
   const dmyMatch = s.match(/^(\d{1,2})\s+([A-Za-z]{3})/);
   if (dmyMatch) {
-    return `${parseInt(dmyMatch[1], 10)} ${dmyMatch[2].toLowerCase()}`;
+    const mKey = dmyMatch[2].toLowerCase();
+    return `${parseInt(dmyMatch[1], 10)} ${EN_TO_NL_MONTH[mKey] || mKey}`;
   }
   return s.slice(0, 11);
+};
+
+const formatDutchLongDate = (rawStr) => {
+  if (!rawStr) return null;
+  const s = String(rawStr).trim();
+  const months = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    const mIdx = parseInt(isoMatch[2], 10) - 1;
+    return `${parseInt(isoMatch[3], 10)} ${months[mIdx] || isoMatch[2]} ${isoMatch[1]}`;
+  }
+  const dmyYearMatch = s.match(/^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})/);
+  if (dmyYearMatch) {
+    const mKey = dmyYearMatch[2].toLowerCase();
+    return `${parseInt(dmyYearMatch[1], 10)} ${EN_TO_NL_MONTH[mKey] || mKey} ${dmyYearMatch[3]}`;
+  }
+  return compactDutchDate(s) || null;
+};
+
+const ProjectDevelopmentChart = ({
+  prompts = [],
+  workspaceLabel = 'jouw merk',
+  metric = 'visibility',
+  onMetricChange,
+  currVisibilityPct = 0,
+  baseVisibilityPct = 0,
+  currAvgPos = null,
+  baseAvgPos = null,
+  latestDateLabel = null,
+  baselineDateLabel = null
+}) => {
+  const [hoverIdx, setHoverIdx] = useState(null);
+  const areaGradId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+
+  // Aggregate across prompt histories by YYYY-MM-DD date
+  const dateBuckets = new Map();
+  prompts.forEach((p) => {
+    const hist = Array.isArray(p.history) ? p.history : [];
+    hist.forEach((h) => {
+      const dKey = String(h?.date || h?.displayDate || '').slice(0, 10);
+      if (!dKey) return;
+      if (!dateBuckets.has(dKey)) {
+        dateBuckets.set(dKey, {
+          key: dKey,
+          label: compactDutchDate(h?.date || h?.displayDate || dKey),
+          mentions: 0,
+          checks: 0,
+          positions: []
+        });
+      }
+      const b = dateBuckets.get(dKey);
+      const mTotal = Math.max(0, Number(h?.totalModels ?? p.totalModels ?? 0));
+      const mCount = Math.max(0, Number(h?.totalMentions ?? (h?.mentioned ? 1 : 0)));
+      b.mentions += mCount;
+      b.checks += mTotal;
+      const posVal = (h?.mentioned || mCount > 0) ? parsePositionFloat(h?.position) : null;
+      if (posVal !== null) b.positions.push(posVal);
+    });
+  });
+
+  const sortedPoints = Array.from(dateBuckets.values())
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map((b) => ({
+      key: b.key,
+      label: b.label,
+      visibility: b.checks > 0 ? Math.round((b.mentions / b.checks) * 100) : 0,
+      position: b.positions.length > 0
+        ? (b.positions.reduce((s, v) => s + v, 0) / b.positions.length)
+        : null
+    }));
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const currentPoint = {
+    key: 'current',
+    label: compactDutchDate(latestDateLabel || todayIso) || 'Nu',
+    visibility: currVisibilityPct,
+    position: currAvgPos
+  };
+
+  if (sortedPoints.length === 0) {
+    sortedPoints.push(
+      {
+        key: 'baseline',
+        label: compactDutchDate(baselineDateLabel || todayIso) || '0-meting',
+        visibility: baseVisibilityPct,
+        position: baseAvgPos
+      },
+      currentPoint
+    );
+  } else if (sortedPoints.length === 1) {
+    const only = sortedPoints[0];
+    if (only.visibility !== currVisibilityPct || only.position !== currAvgPos) {
+      sortedPoints.push(currentPoint);
+    } else {
+      sortedPoints.push({ ...currentPoint, label: only.label === currentPoint.label ? 'Nu' : currentPoint.label });
+    }
+  } else {
+    // Ensure final point reflects live current aggregate
+    const last = sortedPoints[sortedPoints.length - 1];
+    last.visibility = currVisibilityPct;
+    if (currAvgPos !== null) last.position = currAvgPos;
+  }
+
+  const isPosMode = metric === 'position';
+  const lineColor = isPosMode ? '#440099' : '#12805C';
+
+  const W = 920;
+  const H = 205;
+  const padL = 44;
+  const padR = 18;
+  const padT = 16;
+  const padB = 32;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const yToSvg = (val) => {
+    if (isPosMode) {
+      const clamped = Math.max(1, Math.min(10, Number(val || 10)));
+      return padT + ((clamped - 1) / 9) * plotH;
+    }
+    const clamped = Math.max(0, Math.min(100, Number(val || 0)));
+    return padT + (1 - clamped / 100) * plotH;
+  };
+
+  const plotted = sortedPoints.map((pt, idx) => {
+    const val = isPosMode ? (pt.position ?? baseAvgPos ?? 5) : pt.visibility;
+    const x = padL + (idx / Math.max(1, sortedPoints.length - 1)) * plotW;
+    const y = yToSvg(val);
+    return { ...pt, x, y, val };
+  });
+
+  const linePath = plotted.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const areaPath = `${linePath} L ${plotted[plotted.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${plotted[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+  const baselineVal = isPosMode ? baseAvgPos : baseVisibilityPct;
+  const baselineY = baselineVal !== null && baselineVal !== undefined ? yToSvg(baselineVal) : null;
+
+  const yTicks = isPosMode
+    ? [
+      { v: 1, label: '#1,0' },
+      { v: 3, label: '#3,0' },
+      { v: 5, label: '#5,0' },
+      { v: 8, label: '#8,0' },
+      { v: 10, label: '#10,0' }
+    ]
+    : [
+      { v: 100, label: '100%' },
+      { v: 75, label: '75%' },
+      { v: 50, label: '50%' },
+      { v: 25, label: '25%' },
+      { v: 0, label: '0%' }
+    ];
+
+  const maxXLabels = 7;
+  const labelStep = Math.max(1, Math.ceil((plotted.length - 1) / (maxXLabels - 1)));
+
+  return (
+    <div style={{
+      backgroundColor: '#FFFFFF',
+      border: '1px solid #E6E5EE',
+      borderRadius: '12px',
+      padding: '20px 24px',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '16px'
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.01em' }}>
+          Ontwikkeling over tijd
+        </h2>
+
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          {[
+            { id: 'visibility', label: 'Zichtbaarheid' },
+            { id: 'position', label: 'Positie' }
+          ].map((opt) => {
+            const active = metric === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onMetricChange && onMetricChange(opt.id)}
+                style={{
+                  padding: '6px 13px',
+                  borderRadius: '10px',
+                  fontSize: '12.5px',
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                  backgroundColor: active ? '#440099' : '#FFFFFF',
+                  color: active ? '#FFFFFF' : '#2B2A33',
+                  border: active ? '1px solid #440099' : '1px solid #DAD8E5',
+                  transition: 'all 0.14s ease'
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div style={{ position: 'relative', width: '100%' }} onMouseLeave={() => setHoverIdx(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block', overflow: 'visible' }}>
+          <defs>
+            <linearGradient id={`proj_dev_${areaGradId}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={lineColor} stopOpacity="0.12" />
+              <stop offset="100%" stopColor={lineColor} stopOpacity="0.01" />
+            </linearGradient>
+          </defs>
+
+          {yTicks.map((t) => {
+            const y = yToSvg(t.v);
+            return (
+              <g key={t.label}>
+                <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#F0EFF5" strokeWidth="1" />
+                <text
+                  x={padL - 8}
+                  y={y + 4}
+                  textAnchor="end"
+                  fill="#8C8A99"
+                  fontSize="11"
+                  fontFamily="Inter, system-ui, sans-serif"
+                >
+                  {t.label}
+                </text>
+              </g>
+            );
+          })}
+
+          {baselineY !== null && (
+            <line
+              x1={padL}
+              y1={baselineY}
+              x2={W - padR}
+              y2={baselineY}
+              stroke="#9E9CAB"
+              strokeWidth="1.2"
+              strokeDasharray="4 4"
+            />
+          )}
+
+          <path d={areaPath} fill={`url(#proj_dev_${areaGradId})`} />
+          <path d={linePath} fill="none" stroke={lineColor} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+
+          {plotted.map((pt, idx) => {
+            const isLast = idx === plotted.length - 1;
+            const isHovered = hoverIdx === idx;
+            const showLabel = idx === 0 || isLast || idx % labelStep === 0;
+            return (
+              <g key={`${pt.key}_${idx}`}>
+                {showLabel && (
+                  <text
+                    x={pt.x}
+                    y={H - 8}
+                    textAnchor={idx === 0 ? 'start' : (isLast ? 'end' : 'middle')}
+                    fill="#6B6979"
+                    fontSize="11.5"
+                    fontFamily="Inter, system-ui, sans-serif"
+                  >
+                    {pt.label}
+                  </text>
+                )}
+                {(isLast || isHovered) && (
+                  <circle
+                    cx={pt.x}
+                    cy={pt.y}
+                    r={isHovered ? 5 : 4.2}
+                    fill={lineColor}
+                    stroke="#FFFFFF"
+                    strokeWidth="2"
+                  />
+                )}
+                <rect
+                  x={pt.x - Math.max(18, plotW / (plotted.length * 2))}
+                  y={padT}
+                  width={Math.max(36, plotW / plotted.length)}
+                  height={plotH}
+                  fill="transparent"
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={() => setHoverIdx(idx)}
+                />
+              </g>
+            );
+          })}
+        </svg>
+
+        {hoverIdx !== null && plotted[hoverIdx] && (
+          <div style={{
+            position: 'absolute',
+            top: '6px',
+            right: '12px',
+            backgroundColor: '#1C1B22',
+            color: '#FFFFFF',
+            padding: '6px 11px',
+            borderRadius: '8px',
+            fontSize: '12px',
+            fontWeight: 500,
+            pointerEvents: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}>
+            <span style={{ color: '#C9C7D4' }}>{plotted[hoverIdx].label}</span>
+            <span style={{ fontWeight: 600 }}>
+              {isPosMode
+                ? (plotted[hoverIdx].position !== null ? formatPositionHash(plotted[hoverIdx].position) : '—')
+                : `${plotted[hoverIdx].visibility}%`}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '18px',
+        fontSize: '12px',
+        color: '#5E5C6E',
+        paddingTop: '4px',
+        borderTop: '1px solid #F3F2F7'
+      }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+          <span style={{ width: '14px', height: '2px', backgroundColor: lineColor, display: 'inline-block', borderRadius: '2px' }} />
+          <span>{workspaceLabel}</span>
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+          <span style={{ width: '14px', height: '0px', borderTop: '1.5px dashed #9E9CAB', display: 'inline-block' }} />
+          <span>0-meting</span>
+        </span>
+      </div>
+    </div>
+  );
 };
 
 const muiChartTheme = createTheme({
@@ -892,13 +1625,7 @@ const EngineLogos = {
       style={{ width: 22, height: 22, borderRadius: '4px', objectFit: 'contain' }}
     />
   ),
-  aimode: (
-    <img
-      src="https://www.google.com/s2/favicons?domain=google.com&sz=48"
-      alt="AI Mode"
-      style={{ width: 22, height: 22, borderRadius: '4px', objectFit: 'contain' }}
-    />
-  ),
+  aimode: renderEngineBadgeIcon('aimode', 20),
   gemini: (
     <img
       src="https://www.google.com/s2/favicons?domain=gemini.google.com&sz=48"
@@ -942,6 +1669,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
   const [keywords, setKeywords] = useState([]);
   const [standalonePrompts, setStandalonePrompts] = useState([]);
   const [mainViewTab, setMainViewTab] = useState('all_prompts');
+  const [projectChartMetric, setProjectChartMetric] = useState('visibility');
   const [projectInfo, setProjectInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedKeyword, setSelectedKeyword] = useState(null);
@@ -1002,6 +1730,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
     engines: Array.isArray(p.engines) ? p.engines : [],
     brandsCount: p.brandsCount || 0,
     sourcesCount: p.sourcesCount || 0,
+    brands: Array.isArray(p.brands) ? p.brands : [],
     modelMentions: p.modelMentions || null,
     responseSummary: p.responseSummary || '',
     citations: p.citations || null,
@@ -1252,6 +1981,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
               overallScore: data.overallScore ?? 0,
               brandsCount: data.totalBrandsCount ?? 0,
               sourcesCount: data.totalSourcesCount ?? (data.citations ? data.citations.length : 0),
+              brands: Array.isArray(data.brands) ? data.brands : (p.brands || []),
               modelMentions: data.modelMentions || {},
               engines: Object.keys(data.modelMentions || {}).filter(m => {
                 const entry = data.modelMentions[m];
@@ -2103,11 +2833,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
     return brandMap[key] || { label: String(brandKey)[0]?.toUpperCase() || '?', color: '#64748b', text: 'white', domain: `${key}.nl` };
   };
 
-  const parseNumericPos = (posStr) => {
-    if (!posStr || posStr === '-') return null;
-    const m = String(posStr).match(/\d+/);
-    return m ? parseInt(m[0], 10) : null;
-  };
+  const parseNumericPos = (posStr) => parsePositionFloat(posStr);
 
   const formatCompactDate = (dStr) => {
     if (!dStr) return '';
@@ -2871,35 +3597,258 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
     );
   };
 
-  const renderSinglePromptCard = (p, pIdx, kwContext = null, showEditActions = false) => {
+  const extractPromptInsights = (p, kwContext = null) => {
+    const extractStrictRoot = (val) => {
+      if (!val) return '';
+      const host = String(val).toLowerCase().trim()
+        .replace(/^https?:\/\/(www\.)?|^www\./i, '')
+        .split('/')[0];
+      const withoutTld = host.replace(/\.(co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2,10})$/i, '');
+      const parts = withoutTld.split('.').filter(Boolean);
+      const sld = parts.length > 0 ? parts[parts.length - 1] : withoutTld;
+      return sld.replace(/[^a-z0-9]/g, '');
+    };
+
+    const wsRoot = extractStrictRoot(activeWorkspace || '');
+    const mData = p?.modelMentions || {};
+    const combinedTextLower = Object.values(mData)
+      .filter(entry => entry && !isEngineEntryUnavailable(entry) && entry.summary)
+      .map(entry => String(entry.summary).toLowerCase())
+      .join('\n');
+
+    // 1. Collect & deduplicate sources used across AI engines for this prompt
+    const sourceMap = new Map();
+    const registerCit = (rawCit, fallbackEngine = null) => {
+      if (!rawCit) return;
+      let url = '';
+      let domain = '';
+      let title = '';
+      let type = '';
+      let citedBy = [];
+
+      if (typeof rawCit === 'string') {
+        url = normalizeExternalUrl(rawCit);
+        domain = extractDomainFromUrl(url);
+        title = domain;
+      } else if (typeof rawCit === 'object' && rawCit.url) {
+        url = normalizeExternalUrl(rawCit.url);
+        domain = (rawCit.domain || extractDomainFromUrl(url)).replace(/^www\./i, '').toLowerCase();
+        title = rawCit.title && !String(rawCit.title).startsWith('Bron: ') ? rawCit.title : domain;
+        type = rawCit.type || '';
+        if (Array.isArray(rawCit.cited_by)) citedBy = [...rawCit.cited_by];
+        else if (rawCit.sourceEngine) citedBy = [rawCit.sourceEngine];
+      }
+      if (fallbackEngine && !citedBy.includes(fallbackEngine)) {
+        citedBy.push(fallbackEngine);
+      }
+      if (!url || !url.startsWith('http') || !domain) return;
+
+      const key = domain;
+      if (sourceMap.has(key)) {
+        const existing = sourceMap.get(key);
+        citedBy.forEach(eng => {
+          if (!existing.citedBy.includes(eng)) existing.citedBy.push(eng);
+        });
+        if ((!existing.title || existing.title === existing.domain) && title && title !== domain) {
+          existing.title = title;
+        }
+      } else {
+        sourceMap.set(key, {
+          url,
+          domain,
+          title: title || domain,
+          type,
+          citedBy
+        });
+      }
+    };
+
+    if (Array.isArray(p?.citations)) {
+      p.citations.forEach(c => registerCit(c));
+    }
+    Object.entries(mData).forEach(([engId, entry]) => {
+      if (entry && !isEngineEntryUnavailable(entry) && Array.isArray(entry.citations)) {
+        entry.citations.forEach(c => registerCit(c, engId));
+      }
+    });
+
+    const promptSources = Array.from(sourceMap.values())
+      .sort((a, b) => (b.citedBy.length - a.citedBy.length));
+
+    // 2. Collect Top 3 mentioned competitors (excluding own brand & generic non-competitor portals)
+    const genericDomains = new Set([
+      'google', 'youtube', 'wikipedia', 'facebook', 'instagram', 'linkedin',
+      'reddit', 'pinterest', 'tiktok', 'twitter', 'x', 'kvk', 'rijksoverheid',
+      'trustoo', 'werkspot', 'trustpilot', 'detelefoongids', 'openingstijden',
+      'indebuurt', 'yelp', 'marktplaats', 'bol', 'amazon', 'bing', 'openai', 'perplexity'
+    ]);
+
+    const competitorCandidates = [];
+    const seenRoots = new Set();
+    if (wsRoot) seenRoots.add(wsRoot);
+
+    const kwCompetitors = kwContext ? getBrandRankings(kwContext) : [];
+    kwCompetitors.forEach((comp) => {
+      if (comp.isSelf) return;
+      const root = extractStrictRoot(comp.domain || comp.brand);
+      if (!root || seenRoots.has(root) || genericDomains.has(root)) return;
+
+      const brandLower = String(comp.brand || '').toLowerCase().trim();
+      const inPromptText = (brandLower.length >= 3 && combinedTextLower.includes(brandLower)) ||
+        (root.length >= 3 && combinedTextLower.includes(root));
+      const inPromptSources = sourceMap.has(comp.domain);
+
+      if (inPromptText || inPromptSources || comp.sov > 0) {
+        seenRoots.add(root);
+        const posFmt = formatPositionHash(comp.position);
+        competitorCandidates.push({
+          brand: comp.brand,
+          domain: comp.domain,
+          url: `https://${comp.domain}`,
+          priority: (inPromptText ? 200 : 0) + (inPromptSources ? 150 : 0) + Number(comp.sov || 0),
+          meta: comp.sov > 0
+            ? `${comp.sov}% SoV${posFmt ? ` · ${posFmt}` : ''}`
+            : (inPromptSources ? 'Geciteerd in bron' : 'Genoemd in AI')
+        });
+      }
+    });
+
+    promptSources.forEach((src) => {
+      const root = extractStrictRoot(src.domain);
+      if (!root || seenRoots.has(root) || genericDomains.has(root)) return;
+      seenRoots.add(root);
+      const niceName = src.domain.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+      competitorCandidates.push({
+        brand: niceName,
+        domain: src.domain,
+        url: src.url,
+        priority: 100 + src.citedBy.length * 10,
+        meta: src.citedBy.length > 0 ? `${src.citedBy.length} AI${src.citedBy.length > 1 ? "'s" : ''}` : 'Geciteerd'
+      });
+    });
+
+    if (Array.isArray(p?.brands)) {
+      p.brands.forEach((b) => {
+        if (!b || b.isTarget) return;
+        const bName = String(b.name || '').trim();
+        const root = extractStrictRoot(b.domain || bName);
+        if (!bName || !root || seenRoots.has(root) || genericDomains.has(root)) return;
+        seenRoots.add(root);
+        competitorCandidates.push({
+          brand: bName,
+          domain: b.domain || `${root}.nl`,
+          url: b.domain ? `https://${b.domain}` : null,
+          priority: Number(b.sov || 10),
+          meta: 'Genoemd in AI'
+        });
+      });
+    }
+
+    const topCompetitors = competitorCandidates
+      .sort((a, b) => b.priority - a.priority)
+      .slice(0, 3);
+
+    return { topCompetitors, promptSources };
+  };
+
+  const promptTableGridTemplate = isReadOnly
+    ? 'minmax(230px, 1fr) 174px 78px 80px 164px 28px'
+    : 'minmax(210px, 1fr) 170px 76px 78px 156px 124px';
+
+  const renderPromptsColumnHeader = () => (
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: promptTableGridTemplate,
+      alignItems: 'center',
+      gap: '14px',
+      padding: '11px 20px',
+      backgroundColor: '#FAFAFC',
+      borderBottom: '1px solid #E6E5EE',
+      fontSize: '12px',
+      fontWeight: 500,
+      color: '#5E5C6E'
+    }}>
+      <div>Prompt</div>
+      <div>
+        <TermTooltip
+          label="Vermeld per AI"
+          title="Vermelding per AI-zoekmachine"
+          text="Elk icoontje staat voor één AI-engine (ChatGPT, Gemini, AI Overviews, AI Mode, Perplexity en Claude). In kleur met gekleurde rand = genoemd (groen/oranje/rood volgt hoe sterk de totaalscore is), grijs = niet genoemd en gestreept = niet gemeten."
+        />
+      </div>
+      <div>
+        <TermTooltip
+          label="Positie"
+          title="Gemiddelde AI-positie"
+          text="Gemiddelde plek in het AI-antwoord wanneer jouw merk genoemd wordt (#1,0 = helemaal bovenaan aanbevolen)."
+        />
+      </div>
+      <div>Verloop</div>
+      <div>
+        <TermTooltip
+          label="t.o.v. 0-meting"
+          title="Verschil met de 0-meting"
+          text="Vergelijkt het aantal AI-zoekmachines en de positie met de eerste meting (▲ vooruit, ▼ achteruit, = gelijk)."
+        />
+      </div>
+      <div />
+    </div>
+  );
+
+  const renderPromptsInlineLegend = () => (
+    <div style={{
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: '10px',
+      padding: '6px 2px 0',
+      fontSize: '12px',
+      color: '#6B6979'
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+        <span>AI-iconen:</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: '#EAF6F0', border: '1.5px solid #12805C', boxSizing: 'border-box', display: 'inline-block' }} />
+          <span>genoemd · sterk (≥60%)</span>
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: '#FFF7E8', border: '1.5px solid #D97706', boxSizing: 'border-box', display: 'inline-block' }} />
+          <span>genoemd · matig (30–59%)</span>
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: '#FEF2F2', border: '1.5px solid #B42318', boxSizing: 'border-box', display: 'inline-block' }} />
+          <span>genoemd · beperkt (&lt;30%)</span>
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: '#F8F8FB', border: '1px solid #E2E0EC', boxSizing: 'border-box', display: 'inline-block' }} />
+          <span>grijs = niet genoemd</span>
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          <span style={{ width: '11px', height: '11px', borderRadius: '50%', border: '1.5px dashed #C9C7D4', boxSizing: 'border-box', display: 'inline-block' }} />
+          <span>gestreept = niet gemeten</span>
+        </span>
+      </div>
+      <span>
+        Klik op een rij voor de antwoorden per AI, genoemde concurrenten en bronnen.
+      </span>
+    </div>
+  );
+
+  const renderSinglePromptCard = (p, pIdx, kwContext = null, showEditActions = false, isLastInGroup = false) => {
     const promptKey = p.id || `p_${pIdx}`;
     const isOpen = !!expandedPrompts[promptKey];
     const isCrawling = isPromptActivelyCrawling(p);
     const liveProg = getPromptLiveProgress(p);
-    const isMentioned = p.status === 'Cited' || p.mentioned;
+    const isMentioned = p.status === 'Cited' || p.mentioned || Number(p.totalMentions || 0) > 0;
     const brandsCount = p.brandsCount || (isMentioned ? (p.citations ? p.citations.length + 3 : 5) : 0);
     const sourcesCount = p.sourcesCount || (p.citations ? p.citations.length : 0);
     const mData = p.modelMentions || {};
     const isEditingThis = editingPromptId === p.id;
 
-    const isModelUnavailable = (entry) => {
-      if (!entry) return true;
-      const methodLower = String(entry.method || '').toLowerCase();
-      const summaryLower = String(entry.summary || '').toLowerCase().trim();
-      return Boolean(
-        entry.isSimulated ||
-        entry.fallbackUsed ||
-        entry.failed ||
-        entry.available === false ||
-        methodLower.includes('simulator') ||
-        methodLower.includes('niet gemeten') ||
-        summaryLower.startsWith('[simulator]')
-      );
-    };
-
-    const buildEngineRow = (id, name) => {
+    const buildEngineRow = (id, shortName, fullName) => {
       const entry = mData[id];
-      const unavailable = isModelUnavailable(entry);
+      const unavailable = isEngineEntryUnavailable(entry);
       const engCitations = Array.isArray(entry?.citations) && entry.citations.length > 0
         ? entry.citations
         : (Array.isArray(p.citations) ? p.citations.filter(c => {
@@ -2910,7 +3859,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
         }) : []);
       return {
         id,
-        name,
+        short: shortName,
+        name: fullName,
         unavailable,
         mentioned: !unavailable && Boolean(entry?.mentioned),
         position: (!unavailable && entry?.mentioned && entry?.position && entry.position !== '-') ? entry.position : null,
@@ -2924,14 +3874,14 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
     };
 
     const enginesList = [
-      buildEngineRow('chatgpt', 'OpenAI ChatGPT'),
-      buildEngineRow('aioverviews', 'Google AI Overviews'),
-      buildEngineRow('aimode', 'Google AI Mode'),
-      buildEngineRow('gemini', 'Google Gemini'),
-      buildEngineRow('perplexity', 'Perplexity AI'),
-      buildEngineRow('claude', 'Anthropic Claude'),
-      buildEngineRow('copilot', 'Microsoft Copilot'),
-      buildEngineRow('meta', 'Meta AI')
+      buildEngineRow('chatgpt', 'ChatGPT', 'OpenAI ChatGPT'),
+      buildEngineRow('gemini', 'Gemini', 'Google Gemini'),
+      buildEngineRow('aioverviews', 'AI Overviews', 'Google AI Overviews'),
+      buildEngineRow('aimode', 'AI Mode', 'Google AI Mode'),
+      buildEngineRow('perplexity', 'Perplexity', 'Perplexity AI'),
+      buildEngineRow('claude', 'Claude', 'Anthropic Claude'),
+      buildEngineRow('copilot', 'Copilot', 'Microsoft Copilot'),
+      buildEngineRow('meta', 'Meta AI', 'Meta AI')
     ].filter(e => {
       if (enabledEngines && enabledEngines[e.id] === false && !(p.modelMentions && e.id in p.modelMentions)) return false;
       if (p.modelMentions && !(e.id in p.modelMentions)) return false;
@@ -2947,40 +3897,41 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
         isBaseline: true,
         label: 'Nulmeting',
         mentioned: isMentioned,
-        position: p.position && p.position !== '-' ? p.position : (isMentioned ? kwContext?.position || '#1' : '-'),
+        position: p.position && p.position !== '-' ? p.position : (isMentioned ? kwContext?.position || '1.0' : '-'),
         totalMentions: p.totalMentions ?? (isMentioned ? 2 : 0),
-        totalModels: p.totalModels ?? Math.max(1, enginesList.length || 4),
+        totalModels: p.totalModels ?? Math.max(1, enginesList.length || 6),
         overallScore: p.overallScore ?? (isMentioned ? 50 : 0)
       }];
     const promptBaseline = p.baseline || promptHistory[0];
+    const posDisplay = isMentioned ? (formatPositionHash(p.position) || '—') : '—';
+    const trendInfo = formatPromptTrendInfo(p, promptBaseline);
 
     return (
       <div
         key={promptKey}
         style={{
-          backgroundColor: '#ffffff',
-          border: isCrawling ? '1px solid #cbd5e1' : '1px solid #e5e7eb',
-          borderRadius: '10px',
-          overflow: 'hidden',
-          transition: 'border-color 0.15s ease'
+          backgroundColor: '#FFFFFF',
+          borderBottom: isLastInGroup ? 'none' : '1px solid #EEEDF3'
         }}
       >
-        {/* Prompt Card Header */}
         <div
           style={{
-            padding: '13px 18px',
-            display: 'flex',
+            padding: '15px 20px',
+            display: 'grid',
+            gridTemplateColumns: isEditingThis ? '1fr' : promptTableGridTemplate,
             alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: '#ffffff',
+            gap: '14px',
+            backgroundColor: isOpen ? '#FAFAFC' : '#FFFFFF',
             cursor: isEditingThis ? 'default' : 'pointer',
             userSelect: 'none',
-            gap: '12px',
-            flexWrap: 'wrap'
+            transition: 'background-color 0.12s ease'
           }}
           onClick={() => { if (!isEditingThis) toggleExpandedPrompt(promptKey); }}
+          onMouseEnter={(e) => { if (!isOpen && !isEditingThis) e.currentTarget.style.backgroundColor = '#FAFAFC'; }}
+          onMouseLeave={(e) => { if (!isOpen && !isEditingThis) e.currentTarget.style.backgroundColor = '#FFFFFF'; }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: '240px', flexWrap: 'wrap' }}>
+          {/* Column 1: Prompt Text */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
             {isEditingThis ? (
               <div
                 onClick={(e) => e.stopPropagation()}
@@ -2992,12 +3943,12 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                   onChange={(e) => setEditingPromptText(e.target.value)}
                   style={{
                     width: '100%',
-                    padding: '8px 12px',
-                    borderRadius: '6px',
-                    border: '1px solid #64748b',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    color: '#0f172a'
+                    padding: '9px 12px',
+                    borderRadius: '10px',
+                    border: '1px solid #DAD8E5',
+                    fontSize: '13.5px',
+                    fontWeight: 500,
+                    color: '#1C1B22'
                   }}
                   autoFocus
                 />
@@ -3007,12 +3958,12 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                     disabled={savingEditedPrompt || !editingPromptText.trim()}
                     onClick={() => handleSaveEditedPrompt(p, true)}
                     style={{
-                      padding: '6px 12px',
-                      borderRadius: '6px',
+                      padding: '7px 14px',
+                      borderRadius: '10px',
                       backgroundColor: '#440099',
-                      color: '#ffffff',
-                      fontSize: '11.5px',
-                      fontWeight: 600,
+                      color: '#FFFFFF',
+                      fontSize: '12px',
+                      fontWeight: 500,
                       border: 'none',
                       cursor: 'pointer'
                     }}
@@ -3024,13 +3975,13 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                     disabled={savingEditedPrompt || !editingPromptText.trim()}
                     onClick={() => handleSaveEditedPrompt(p, false)}
                     style={{
-                      padding: '6px 12px',
-                      borderRadius: '6px',
-                      backgroundColor: '#ffffff',
-                      color: '#374151',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      border: '1px solid #d1d5db',
+                      padding: '7px 14px',
+                      borderRadius: '10px',
+                      backgroundColor: '#FFFFFF',
+                      color: '#2B2A33',
+                      fontSize: '12px',
+                      fontWeight: 500,
+                      border: '1px solid #DAD8E5',
                       cursor: 'pointer'
                     }}
                   >
@@ -3040,12 +3991,12 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                     type="button"
                     onClick={() => { setEditingPromptId(null); setEditingPromptText(''); }}
                     style={{
-                      padding: '6px 10px',
-                      borderRadius: '6px',
+                      padding: '7px 10px',
+                      borderRadius: '10px',
                       backgroundColor: 'transparent',
-                      color: '#6b7280',
-                      fontSize: '11px',
-                      fontWeight: 600,
+                      color: '#6B6979',
+                      fontSize: '12px',
+                      fontWeight: 500,
                       border: 'none',
                       cursor: 'pointer'
                     }}
@@ -3056,522 +4007,521 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
               </div>
             ) : (
               <>
-                <span style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>
+                <span style={{
+                  fontSize: '13.5px',
+                  fontWeight: 500,
+                  color: isCrawling ? '#440099' : '#1C1B22',
+                  lineHeight: 1.45
+                }}>
                   {p.text}
                 </span>
-                {!selectedKeyword && (
-                  kwContext ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedKeyword(kwContext);
-                        setDetailTab('rankings');
-                      }}
-                      title="Open zoekterm details & concurrentierankings"
-                      style={{
-                        fontSize: '11.5px',
-                        fontWeight: 600,
-                        padding: '2px 9px',
-                        borderRadius: '6px',
-                        backgroundColor: '#f8fafc',
-                        color: '#334155',
-                        border: '1px solid #e2e8f0',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px'
-                      }}
-                    >
-                      <Search size={12} style={{ color: '#64748b' }} />
-                      <span>{kwContext.text}</span>
-                    </button>
-                  ) : (
-                    <span style={{
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      padding: '2px 10px',
-                      borderRadius: '12px',
-                      backgroundColor: '#f8fafc',
-                      color: '#64748b',
-                      border: '1px solid #e2e8f0'
-                    }}>
-                      Losse prompt
-                    </span>
-                  )
-                )}
                 {isCrawling && (
-                  <span style={{
-                    fontSize: '11px',
-                    padding: '2px 9px',
-                    borderRadius: '6px',
-                    backgroundColor: '#f8fafc',
-                    color: '#334155',
-                    fontWeight: 600,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    border: '1px solid #e2e8f0',
-                    fontVariantNumeric: 'tabular-nums'
-                  }}>
-                    <Loader2 size={11} className="spin" style={{ color: '#475569' }} />
-                    {liveProg.mode === 'processing' ? `Crawlen · ${liveProg.pct}%` : `Wachtrij · ${liveProg.pct}%`}
+                  <span style={{ fontSize: '12px', color: '#6B6979' }}>
+                    {liveProg.mode === 'processing'
+                      ? `Live meting bezig (${liveProg.pct}%)`
+                      : 'Nieuw · in wachtrij voor meting'}
                   </span>
                 )}
               </>
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            {isCrawling ? (
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                backgroundColor: '#ffffff',
-                padding: '4px 10px',
-                borderRadius: '6px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <div style={{
-                  width: '64px',
-                  height: '5px',
-                  borderRadius: '999px',
-                  backgroundColor: '#e2e8f0',
-                  overflow: 'hidden'
-                }}>
-                  <div style={{
-                    width: `${liveProg.pct}%`,
-                    height: '100%',
-                    borderRadius: '999px',
-                    backgroundColor: '#440099',
-                    transition: 'width 0.45s ease'
-                  }} />
-                </div>
-                <span style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: '#0f172a',
-                  fontVariantNumeric: 'tabular-nums'
-                }}>
-                  {liveProg.pct}%
-                </span>
-              </div>
-            ) : (
-              <>
-                {p.status === 'failed' ? (
-                  <span style={{
-                    fontSize: '11.5px',
-                    fontWeight: 600,
-                    color: '#475569',
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    padding: '2px 9px',
-                    borderRadius: '6px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}>
-                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
-                    Mislukt
-                  </span>
-                ) : isMentioned ? (
-                  <span style={{
-                    fontSize: '11.5px',
-                    fontWeight: 600,
-                    color: '#0f172a',
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    padding: '2px 10px',
-                    borderRadius: '6px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}>
-                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#47ca9b' }} />
-                    {formatPromptMentionBadge(p)}
+          {!isEditingThis && (
+            <>
+              {/* Column 2: Vermeld per AI */}
+              <div>
+                {isCrawling ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <span style={{ fontSize: '12.5px', color: '#6B6979', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                      <Loader2 size={12} className="spin" style={{ color: '#440099' }} />
+                      Wordt gemeten…
+                    </span>
+                    <div style={{ width: '76px', height: '4px', borderRadius: '999px', backgroundColor: '#EEEDF3', overflow: 'hidden' }}>
+                      <div style={{
+                        width: `${liveProg.pct}%`,
+                        height: '100%',
+                        borderRadius: '999px',
+                        backgroundColor: '#440099',
+                        transition: 'width 0.45s ease'
+                      }} />
+                    </div>
+                  </div>
+                ) : p.status === 'failed' ? (
+                  <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#B42318' }}>
+                    Meting mislukt
                   </span>
                 ) : (
-                  <span style={{
-                    fontSize: '11.5px',
-                    fontWeight: 500,
-                    color: '#64748b',
-                    backgroundColor: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                    padding: '2px 10px',
-                    borderRadius: '6px'
-                  }}>
-                    Niet vermeld
-                  </span>
+                  <EngineDotsIndicator prompt={p} showSubtext={true} />
                 )}
+              </div>
 
-                <span style={{
-                  fontSize: '11.5px',
-                  fontWeight: 500,
-                  color: '#64748b',
-                  backgroundColor: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  padding: '2px 10px',
-                  borderRadius: '999px',
+              {/* Column 3: Positie */}
+              <div style={{
+                fontSize: '13.5px',
+                fontWeight: isMentioned ? 500 : 400,
+                color: isCrawling ? '#8C8A99' : (isMentioned ? '#1C1B22' : '#8C8A99'),
+                fontVariantNumeric: 'tabular-nums'
+              }}>
+                {isCrawling ? '—' : posDisplay}
+              </div>
+
+              {/* Column 4: Sparkline Verloop */}
+              <div>
+                {isCrawling ? (
+                  <span style={{ color: '#8C8A99', fontSize: '13px' }}>—</span>
+                ) : (
+                  <PromptSparkline history={promptHistory} currentItem={p} />
+                )}
+              </div>
+
+              {/* Column 5: t.o.v. 0-meting */}
+              <div
+                title={isCrawling ? '' : trendInfo.tooltip}
+                style={{
+                  fontSize: '12.5px',
+                  fontWeight: trendInfo.direction === 'same' ? 400 : 500,
+                  color: isCrawling ? '#8C8A99' : trendInfo.color,
+                  fontVariantNumeric: 'tabular-nums',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '6px'
-                }}>
-                  <span>0-meting: <strong style={{ color: '#334155', fontWeight: 600 }}>{formatBaselineInline(promptBaseline)}</strong></span>
-                  <span style={{ color: '#cbd5e1' }}>·</span>
-                  <span>{brandsCount} merken</span>
-                  <span style={{ color: '#cbd5e1' }}>·</span>
-                  <span>{sourcesCount} bronnen</span>
-                </span>
-              </>
-            )}
-
-            {!isReadOnly && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }} onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingPromptId(p.id);
-                    setEditingPromptText(p.text || '');
-                  }}
-                  title="Prompt tekst wijzigen (en optioneel nieuwe 0-meting starten)"
-                  style={{
-                    padding: '5px 8px',
-                    borderRadius: '6px',
-                    border: '1px solid #e5e7eb',
-                    backgroundColor: '#ffffff',
-                    color: '#374151',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}
-                >
-                  <Edit2 size={12} />
-                </button>
-                <button
-                  type="button"
-                  disabled={isCrawling || resettingNulmeting}
-                  onClick={() => handleStartNewNulmeting({ promptIds: [p.id], label: `prompt "${p.text}"` })}
-                  title="Optioneel: nieuwe 0-meting starten voor deze prompt (wist bestaande historie)"
-                  style={{
-                    padding: '5px 7px',
-                    borderRadius: '6px',
-                    border: '1px solid #e5e7eb',
-                    backgroundColor: '#f9fafb',
-                    color: '#6b7280',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    cursor: (isCrawling || resettingNulmeting) ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '3px'
-                  }}
-                >
-                  <RefreshCw size={11} />
-                </button>
-                <button
-                  type="button"
-                  disabled={isCrawling}
-                  onClick={() => handleRunPromptScan(p.id, p.text)}
-                  title="Deze prompt opnieuw scrapen (behoudt 0-meting)"
-                  style={{
-                    padding: '5px 11px',
-                    borderRadius: '6px',
-                    backgroundColor: isCrawling ? '#334155' : '#0f172a',
-                    color: '#ffffff',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    cursor: isCrawling ? 'not-allowed' : 'pointer',
-                    border: 'none',
-                    fontVariantNumeric: 'tabular-nums'
-                  }}
-                >
-                  {isCrawling ? <Loader2 size={12} className="spin" /> : <Play size={11} />}
-                  {isCrawling ? `${liveProg.pct}%` : 'Crawl'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDeletePrompt(kwContext?.id || null, p.id)}
-                  title="Prompt definitief verwijderen"
-                  style={{
-                    padding: '5px',
-                    borderRadius: '6px',
-                    color: '#94a3b8',
-                    cursor: 'pointer',
-                    backgroundColor: 'transparent',
-                    border: 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.color = '#dc2626'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.color = '#94a3b8'; }}
-                >
-                  <Trash2 size={15} />
-                </button>
+                  gap: '5px',
+                  lineHeight: 1.35
+                }}
+              >
+                {isCrawling ? (
+                  <span>—</span>
+                ) : (
+                  <>
+                    <span style={{ fontSize: '10px', flexShrink: 0 }}>{trendInfo.symbol}</span>
+                    <span>{trendInfo.label}</span>
+                  </>
+                )}
               </div>
-            )}
 
-            <div style={{ color: '#9ca3af', marginLeft: '2px', display: 'flex', alignItems: 'center' }}>
-              {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </div>
-          </div>
+              {/* Column 6: Actions & Chevron */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '3px' }}>
+                {!isReadOnly && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }} onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPromptId(p.id);
+                        setEditingPromptText(p.text || '');
+                      }}
+                      title="Prompttekst wijzigen"
+                      style={{
+                        padding: '5px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: 'transparent',
+                        color: '#6B6979',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center'
+                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = '#440099'; e.currentTarget.style.backgroundColor = '#F4F1FD'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = '#6B6979'; e.currentTarget.style.backgroundColor = 'transparent'; }}
+                    >
+                      <Edit2 size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isCrawling}
+                      onClick={() => handleRunPromptScan(p.id, p.text)}
+                      title="Deze prompt opnieuw scrapen (behoudt 0-meting)"
+                      style={{
+                        padding: '5px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: 'transparent',
+                        color: isCrawling ? '#440099' : '#6B6979',
+                        cursor: isCrawling ? 'not-allowed' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center'
+                      }}
+                      onMouseEnter={(e) => { if (!isCrawling) { e.currentTarget.style.color = '#440099'; e.currentTarget.style.backgroundColor = '#F4F1FD'; } }}
+                      onMouseLeave={(e) => { if (!isCrawling) { e.currentTarget.style.color = '#6B6979'; e.currentTarget.style.backgroundColor = 'transparent'; } }}
+                    >
+                      {isCrawling ? <Loader2 size={14} className="spin" /> : <RotateCw size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isCrawling || resettingNulmeting}
+                      onClick={() => handleStartNewNulmeting({ promptIds: [p.id], label: `prompt "${p.text}"` })}
+                      title="Nieuwe 0-meting starten voor deze prompt (wist historie)"
+                      style={{
+                        padding: '5px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: 'transparent',
+                        color: '#8C8A99',
+                        cursor: (isCrawling || resettingNulmeting) ? 'not-allowed' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center'
+                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = '#440099'; e.currentTarget.style.backgroundColor = '#F4F1FD'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = '#8C8A99'; e.currentTarget.style.backgroundColor = 'transparent'; }}
+                    >
+                      <History size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePrompt(kwContext?.id || null, p.id)}
+                      title="Prompt definitief verwijderen"
+                      style={{
+                        padding: '5px',
+                        borderRadius: '8px',
+                        color: '#8C8A99',
+                        cursor: 'pointer',
+                        backgroundColor: 'transparent',
+                        border: 'none',
+                        display: 'flex',
+                        alignItems: 'center'
+                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = '#B42318'; e.currentTarget.style.backgroundColor = '#FEF2F2'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = '#8C8A99'; e.currentTarget.style.backgroundColor = 'transparent'; }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )}
+
+                <div style={{ color: '#6B6979', marginLeft: '4px', display: 'flex', alignItems: 'center' }}>
+                  {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
-        {/* Full-width per-prompt progress bar along bottom of header whenever actively crawling */}
-        {isCrawling && (
-          <div style={{
-            width: '100%',
-            height: '3px',
-            backgroundColor: '#f1f5f9',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              width: `${liveProg.pct}%`,
-              height: '100%',
-              backgroundColor: '#440099',
-              transition: 'width 0.45s ease'
-            }} />
-          </div>
-        )}
+        {/* Expanded Row: Clean 3-Column Lavender-Bordered Detail Card + Expandable AI Answer */}
+        {isOpen && (() => {
+          const { topCompetitors, promptSources } = extractPromptInsights(p, kwContext);
+          const extraOtherBrands = Math.max(0, brandsCount - topCompetitors.length - (isMentioned ? 1 : 0));
+          const totalSourcesForRow = Math.max(sourcesCount, promptSources.length);
+          const activeExpandedEngine = enginesList.find((eng) => !!expandedEngines[`${promptKey}_${eng.id}`] && eng.summary);
 
-        {/* Engine Breakdown Rows + Per-Prompt History */}
-        {isOpen && (
-          <div style={{ borderTop: '1px solid #e5e7eb', backgroundColor: '#ffffff', padding: '4px 0' }}>
-            {/* Clear Nulmeting & Resultaten Historie Chart */}
-            <div style={{ margin: '12px 20px' }}>
-              <NulmetingHistoryChart
-                history={promptHistory}
-                mode="prompt"
-                compact={true}
-                currentMetrics={{
-                  mentioned: isMentioned,
-                  position: p.position,
-                  totalMentions: p.totalMentions,
-                  totalModels: p.totalModels || enginesList.length || 6,
-                  overallScore: p.overallScore,
-                  displayDate: p.lastUpdated || 'Actueel'
-                }}
-              />
-            </div>
-
-            {isCrawling && (
+          return (
+            <div style={{ padding: '4px 16px 16px', backgroundColor: '#FFFFFF' }}>
               <div style={{
-                margin: '12px 20px',
-                padding: '14px 16px',
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #DCD7FA',
+                borderRadius: '12px',
+                padding: '18px 22px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '8px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '8px'
+                gap: '16px'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Loader2 size={15} className="spin" style={{ color: '#0f172a', flexShrink: 0 }} />
-                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#0f172a' }}>
-                      {liveProg.mode === 'processing'
-                        ? 'Prompt wordt nu live uitgevoerd over alle gekoppelde AI-zoekmachines...'
-                        : 'Prompt staat in de wachtrij en wordt zo dadelijk live gecrawld...'}
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
-                    {liveProg.pct}%
-                  </span>
-                </div>
                 <div style={{
-                  width: '100%',
-                  height: '5px',
-                  borderRadius: '999px',
-                  backgroundColor: '#e2e8f0',
-                  overflow: 'hidden'
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+                  gap: '24px'
                 }}>
-                  <div style={{
-                    width: `${liveProg.pct}%`,
-                    height: '100%',
-                    borderRadius: '999px',
-                    backgroundColor: '#440099',
-                    transition: 'width 0.45s ease'
-                  }} />
-                </div>
-                <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-                  ChatGPT, Gemini, Google AI Mode, AI Overviews, Perplexity en Claude analyseren actuele citaties en merkvermeldingen.{p.modelMentions ? ' Hieronder ziet u nog de vorige meting tot de nieuwe scan op 100% staat.' : ' Resultaten verschijnen automatisch zodra de scan op 100% staat.'}
-                </span>
-              </div>
-            )}
-
-            {(!isCrawling || p.modelMentions) && (
-              enginesList.map((eng, engIdx) => {
-                const engKey = `${promptKey}_${eng.id}`;
-                const isEngExpanded = !!expandedEngines[engKey];
-                return (
-                  <div
-                    key={engIdx}
-                    style={{
-                      borderBottom: engIdx < enginesList.length - 1 ? '1px solid #f3f4f6' : 'none'
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '10px 20px',
-                        cursor: eng.summary ? 'pointer' : 'default',
-                        userSelect: 'none',
-                        backgroundColor: isEngExpanded ? '#f8fafc' : 'transparent'
-                      }}
-                      onClick={() => eng.summary && toggleExpandedEngine(promptKey, eng.id)}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        {EngineLogos[eng.id]}
-                        <span style={{ fontSize: '13px', fontWeight: 600, color: '#1e293b' }}>
-                          {eng.name}
-                        </span>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12px' }}>
-                        {eng.unavailable ? (
-                          <span
-                            title={eng.errorMsg || 'Engine niet beschikbaar tijdens deze scan; telt niet mee in scores.'}
-                            style={{
-                              fontSize: '11.5px',
-                              fontWeight: 500,
-                              color: '#94a3b8',
-                              cursor: 'help'
-                            }}
-                          >
-                            Niet gemeten
-                          </span>
-                        ) : (
-                          <>
-                            <span style={{
-                              fontSize: '11.5px',
-                              fontWeight: eng.mentioned ? 600 : 500,
-                              color: eng.mentioned ? '#047857' : '#94a3b8',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px'
-                            }}>
-                              {eng.mentioned && <Check size={13} />}
-                              {eng.mentioned
-                                ? (eng.position ? `Vermeld (${formatPosShort(eng.position)})` : 'Vermeld')
-                                : 'Niet vermeld'}
-                            </span>
-                            <span style={{ color: '#cbd5e1' }}>·</span>
-                            <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-                              {eng.brands} merken · {eng.sources} bronnen
-                            </span>
-                          </>
-                        )}
-                        {eng.summary && (
-                          <span style={{ color: '#94a3b8', display: 'inline-flex', alignItems: 'center' }}>
-                            {isEngExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                          </span>
-                        )}
-                      </div>
+                  {/* Column 1: Per AI */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
+                      <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1B22' }}>
+                        Per AI
+                      </span>
+                      <span style={{ fontSize: '11.5px', color: '#6B6979' }}>
+                        klik voor antwoord
+                      </span>
                     </div>
 
-                    {isEngExpanded && eng.summary && (
-                      <div style={{
-                        padding: '14px 20px 18px 52px',
-                        backgroundColor: '#f8fafc',
-                        fontSize: '13px',
-                        lineHeight: '1.6',
-                        color: '#334155',
-                        borderTop: '1px solid #f1f5f9',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '12px'
-                      }}>
-                        <RichAiMarkdownView
-                          content={eng.summary}
-                          targetCompany={activeWorkspace || 'Saleswizard'}
-                          citations={eng.citations && eng.citations.length > 0 ? eng.citations : (p.citations || [])}
-                        />
-
-                        {(() => {
-                          const rawCits = (eng.citations && eng.citations.length > 0) ? eng.citations : (p.citations || []);
-                          const normalizedCits = (Array.isArray(rawCits) ? rawCits : [])
-                            .map(c => {
-                              if (typeof c === 'string') {
-                                const u = normalizeExternalUrl(c);
-                                const d = extractDomainFromUrl(u);
-                                return u ? { url: u, domain: d, title: d || u } : null;
-                              }
-                              if (c && typeof c === 'object' && c.url) {
-                                const u = normalizeExternalUrl(c.url);
-                                const d = c.domain || extractDomainFromUrl(u);
-                                return { url: u, domain: d, title: c.title || d || u };
-                              }
-                              return null;
-                            })
-                            .filter(c => c && c.url && c.url.startsWith('http'));
-
-                          if (normalizedCits.length === 0) return null;
-
-                          return (
-                            <div style={{
-                              marginTop: '4px',
-                              paddingTop: '10px',
-                              borderTop: '1px dashed #e2e8f0',
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                      {enginesList.map((eng) => {
+                        const engKey = `${promptKey}_${eng.id}`;
+                        const isEngOpen = !!expandedEngines[engKey];
+                        const engPosHash = formatPositionHash(eng.position);
+                        return (
+                          <div
+                            key={eng.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (eng.summary) toggleExpandedEngine(promptKey, eng.id);
+                            }}
+                            style={{
                               display: 'flex',
-                              flexDirection: 'column',
-                              gap: '6px'
-                            }}>
-                              <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.3px' }}>
-                                Geciteerde Bronnen & Links ({normalizedCits.length})
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '8px',
+                              padding: '5px 8px',
+                              margin: '0 -8px',
+                              borderRadius: '8px',
+                              cursor: eng.summary ? 'pointer' : 'default',
+                              backgroundColor: isEngOpen ? '#F4F1FD' : 'transparent',
+                              transition: 'background-color 0.12s ease'
+                            }}
+                            onMouseEnter={(e) => { if (eng.summary && !isEngOpen) e.currentTarget.style.backgroundColor = '#FAFAFC'; }}
+                            onMouseLeave={(e) => { if (eng.summary && !isEngOpen) e.currentTarget.style.backgroundColor = 'transparent'; }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                              {renderEngineBadgeIcon(eng.id, 15, {
+                                filter: eng.mentioned ? 'none' : 'grayscale(100%)',
+                                opacity: eng.unavailable ? 0.3 : (eng.mentioned ? 1 : 0.45)
+                              })}
+                              <span style={{
+                                fontSize: '13px',
+                                fontWeight: isEngOpen ? 600 : 400,
+                                color: isEngOpen ? '#440099' : '#1C1B22'
+                              }}>
+                                {eng.short}
                               </span>
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                                {normalizedCits.slice(0, 12).map((cit, cIdx) => (
-                                  <a
-                                    key={cIdx}
-                                    href={cit.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={(e) => e.stopPropagation()}
-                                    title={cit.url}
-                                    style={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '6px',
-                                      padding: '4px 10px',
-                                      borderRadius: '16px',
-                                      backgroundColor: '#ffffff',
-                                      border: '1px solid #cbd5e1',
-                                      color: '#1e293b',
-                                      fontSize: '11px',
-                                      fontWeight: 600,
-                                      textDecoration: 'none',
-                                      boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                                      maxWidth: '260px'
-                                    }}
-                                  >
-                                    <FaviconImage domain={cit.domain} fallbackLabel={cit.domain} size={14} />
-                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                      {cit.title && !cit.title.startsWith('Bron: ') ? cit.title : cit.domain}
-                                    </span>
-                                    <span style={{ color: '#2563eb', fontSize: '10px', flexShrink: 0 }}>↗</span>
-                                  </a>
-                                ))}
-                              </div>
                             </div>
-                          );
-                        })()}
+
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12.5px', fontVariantNumeric: 'tabular-nums' }}>
+                              {eng.unavailable ? (
+                                <span title={eng.errorMsg || 'Niet gemeten tijdens deze scan'} style={{ color: '#6B6979' }}>
+                                  Niet gemeten
+                                </span>
+                              ) : eng.mentioned ? (
+                                <span style={{ color: '#0B5E43', fontWeight: 500 }}>
+                                  Genoemd{engPosHash ? ` · ${engPosHash}` : ''}
+                                </span>
+                              ) : (
+                                <span style={{ color: '#B42318', fontWeight: 400 }}>
+                                  Niet genoemd
+                                </span>
+                              )}
+                              {eng.summary && (
+                                <span style={{ color: isEngOpen ? '#440099' : '#8C8A99', display: 'inline-flex' }}>
+                                  {isEngOpen ? <ChevronUp size={14} /> : <ChevronRight size={14} />}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Column 2: Vaakst genoemd in plaats van jou */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1B22', marginBottom: '2px' }}>
+                      Vaakst genoemd in plaats van jou
+                    </span>
+
+                    {topCompetitors.length > 0 ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                        {topCompetitors.map((comp, cIdx) => (
+                          <div
+                            key={comp.domain || cIdx}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '7px',
+                              fontSize: '13px',
+                              color: '#1C1B22',
+                              minWidth: 0
+                            }}
+                          >
+                            <span style={{ color: '#6B6979', width: '16px', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                              {cIdx + 1}.
+                            </span>
+                            <FaviconImage domain={comp.domain} fallbackLabel={comp.brand} size={15} />
+                            {comp.url ? (
+                              <a
+                                href={comp.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                style={{
+                                  color: '#1C1B22',
+                                  textDecoration: 'none',
+                                  fontWeight: 500,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap'
+                                }}
+                              >
+                                {comp.brand}
+                              </a>
+                            ) : (
+                              <span style={{ fontWeight: 500 }}>{comp.brand}</span>
+                            )}
+                            <span style={{ color: '#6B6979', fontSize: '12px', flexShrink: 0 }}>
+                              · {comp.meta}
+                            </span>
+                          </div>
+                        ))}
+                        {extraOtherBrands > 0 && (
+                          <span style={{ fontSize: '12.5px', color: '#6B6979', marginTop: '2px' }}>
+                            + {extraOtherBrands} andere {extraOtherBrands === 1 ? 'merk' : 'merken'}
+                          </span>
+                        )}
                       </div>
+                    ) : (
+                      <span style={{ fontSize: '12.5px', color: '#6B6979' }}>
+                        Nog geen specifieke concurrenten gedetecteerd.
+                      </span>
                     )}
                   </div>
-                );
-              })
-            )}
-          </div>
-        )}
+
+                  {/* Column 3: Bronnen die de AI gebruikt */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1B22', marginBottom: '2px' }}>
+                      Bronnen die de AI gebruikt
+                    </span>
+
+                    {promptSources.length > 0 ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                        {promptSources.slice(0, 4).map((src, sIdx) => (
+                          <a
+                            key={src.domain + sIdx}
+                            href={src.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            title={src.title && src.title !== src.domain ? `${src.title} (${src.url})` : src.url}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '7px',
+                              color: '#1C1B22',
+                              fontSize: '13px',
+                              textDecoration: 'none',
+                              minWidth: 0
+                            }}
+                          >
+                            <FaviconImage domain={src.domain} fallbackLabel={src.domain} size={14} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 }}>
+                              {src.domain}
+                            </span>
+                            <span style={{ color: '#6B6979', fontSize: '12px', flexShrink: 0 }}>
+                              · {Math.max(1, src.citedBy.length)}×
+                            </span>
+                            <span style={{ color: '#440099', fontSize: '11px', flexShrink: 0 }}>↗</span>
+                          </a>
+                        ))}
+                        <span style={{ fontSize: '12.5px', color: '#6B6979', marginTop: '2px' }}>
+                          {totalSourcesForRow} {totalSourcesForRow === 1 ? 'bron' : 'bronnen'} in totaal
+                        </span>
+                      </div>
+                    ) : (
+                      <span style={{ fontSize: '12.5px', color: '#6B6979' }}>
+                        Geen externe bronlinks gerapporteerd bij deze meting.
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Clicked AI Engine Full Answer Drawer */}
+                {activeExpandedEngine && (
+                  <div style={{
+                    borderTop: '1px solid #EEEDF3',
+                    paddingTop: '16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        {EngineLogos[activeExpandedEngine.id]}
+                        <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#1C1B22' }}>
+                          Volledig antwoord van {activeExpandedEngine.name}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleExpandedEngine(promptKey, activeExpandedEngine.id);
+                        }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          fontSize: '12px',
+                          color: '#440099',
+                          fontWeight: 500,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Antwoord sluiten
+                      </button>
+                    </div>
+
+                    <div style={{
+                      padding: '14px 16px',
+                      borderRadius: '10px',
+                      backgroundColor: '#FAFAFC',
+                      border: '1px solid #EEEDF3',
+                      fontSize: '13px',
+                      lineHeight: 1.6,
+                      color: '#2B2A33'
+                    }}>
+                      <RichAiMarkdownView
+                        content={activeExpandedEngine.summary}
+                        targetCompany={activeWorkspace || 'Saleswizard'}
+                        citations={activeExpandedEngine.citations && activeExpandedEngine.citations.length > 0 ? activeExpandedEngine.citations : (p.citations || [])}
+                      />
+                    </div>
+
+                    {(() => {
+                      const rawCits = (activeExpandedEngine.citations && activeExpandedEngine.citations.length > 0)
+                        ? activeExpandedEngine.citations
+                        : (p.citations || []);
+                      const normalizedCits = (Array.isArray(rawCits) ? rawCits : [])
+                        .map(c => {
+                          if (typeof c === 'string') {
+                            const u = normalizeExternalUrl(c);
+                            const d = extractDomainFromUrl(u);
+                            return u ? { url: u, domain: d, title: d || u } : null;
+                          }
+                          if (c && typeof c === 'object' && c.url) {
+                            const u = normalizeExternalUrl(c.url);
+                            const d = c.domain || extractDomainFromUrl(u);
+                            return { url: u, domain: d, title: c.title || d || u };
+                          }
+                          return null;
+                        })
+                        .filter(c => c && c.url && c.url.startsWith('http'));
+
+                      if (normalizedCits.length === 0) return null;
+
+                      return (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                          <span style={{ fontSize: '11.5px', color: '#6B6979', marginRight: '4px' }}>
+                            Geciteerde pagina&apos;s:
+                          </span>
+                          {normalizedCits.slice(0, 10).map((cit, cIdx) => (
+                            <a
+                              key={cIdx}
+                              href={cit.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              title={cit.url}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: '4px 10px',
+                                borderRadius: '999px',
+                                backgroundColor: '#FFFFFF',
+                                border: '1px solid #E6E5EE',
+                                color: '#1C1B22',
+                                fontSize: '11.5px',
+                                fontWeight: 500,
+                                textDecoration: 'none',
+                                maxWidth: '250px'
+                              }}
+                            >
+                              <FaviconImage domain={cit.domain} fallbackLabel={cit.domain} size={13} />
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {cit.title && !cit.title.startsWith('Bron: ') ? cit.title : cit.domain}
+                              </span>
+                              <span style={{ color: '#440099', fontSize: '10px', flexShrink: 0 }}>↗</span>
+                            </a>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     );
   };
@@ -3675,17 +4625,17 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
 
     return (
       <div className="fade-in" style={{
-        padding: '40px 48px',
+        padding: '32px 36px 64px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '24px',
-        backgroundColor: '#ffffff',
+        gap: '22px',
+        backgroundColor: '#F6F6F9',
         minHeight: '100%',
         width: '100%',
-        maxWidth: '100%',
         boxSizing: 'border-box',
         flex: 1
       }}>
+        <div style={{ maxWidth: '1240px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: '22px' }}>
         {reportModalOpen && (
           <PromptReport
             activeWorkspace={activeWorkspace}
@@ -3710,30 +4660,31 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                 gap: '8px',
                 border: 'none',
                 background: 'none',
-                fontSize: '20px',
-                fontWeight: 800,
-                color: '#111827',
+                fontSize: '22px',
+                fontWeight: 600,
+                color: '#1C1B22',
                 cursor: 'pointer',
-                fontFamily: "'Outfit', sans-serif"
+                padding: 0,
+                letterSpacing: '-0.02em'
               }}
             >
-              <ArrowLeft size={20} />
-              Keyword: {kw.text}
+              <ArrowLeft size={20} style={{ color: '#440099' }} />
+              {kw.text}
             </button>
-            <span style={{ fontSize: '12px', color: '#9ca3af', marginTop: '2px' }}>
-              Laatst bijgewerkt: {kw.last_updated || 'Recent'}
+            <span style={{ fontSize: '12.5px', color: '#6B6979' }}>
+              Laatst bijgewerkt: {formatDutchLongDate(kw.last_updated) || kw.last_updated || 'Recent'}
             </span>
             {kw.baseline && (
               <span style={{
-                fontSize: '11.5px',
+                fontSize: '12px',
                 fontWeight: 500,
-                padding: '2px 9px',
-                borderRadius: '6px',
-                backgroundColor: '#f8fafc',
-                color: '#475569',
-                border: '1px solid #e2e8f0'
+                padding: '3px 10px',
+                borderRadius: '999px',
+                backgroundColor: '#FFFFFF',
+                color: '#5E5C6E',
+                border: '1px solid #E6E5EE'
               }}>
-                0-meting: {kw.baseline.displayDate || kw.baseline.date}
+                0-meting {formatDutchLongDate(kw.baseline.displayDate || kw.baseline.date) || kw.baseline.displayDate || kw.baseline.date}
               </span>
             )}
           </div>
@@ -4098,13 +5049,15 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                             </td>
                             <td style={{ padding: '14px 16px' }}>
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                <span style={{ fontWeight: 700, color: '#111827' }}>{r.sov}%</span>
-                                <div style={{ width: '100px', height: '4px', borderRadius: '2px', backgroundColor: '#e5e7eb', overflow: 'hidden' }}>
-                                  <div style={{ width: `${r.sov}%`, height: '100%', backgroundColor: '#f59e0b', borderRadius: '2px' }}></div>
+                                <span style={{ fontWeight: 700, color: '#111827', fontVariantNumeric: 'tabular-nums' }}>{r.sov}%</span>
+                                <div style={{ width: '100px', height: '4px', borderRadius: '2px', backgroundColor: '#e2e8f0', overflow: 'hidden' }}>
+                                  <div style={{ width: `${r.sov}%`, height: '100%', backgroundColor: getVisibilityScoreTheme(r.sov, 100).dotColor, borderRadius: '2px' }}></div>
                                 </div>
                               </div>
                             </td>
-                            <td style={{ padding: '14px 16px', fontWeight: 600, color: '#374151' }}>{r.position}</td>
+                            <td style={{ padding: '14px 16px', fontWeight: 600, color: '#374151', fontVariantNumeric: 'tabular-nums' }}>
+                              {formatPositionHash(r.position) || '—'}
+                            </td>
                             <td style={{ padding: '14px 16px', position: 'relative' }}>
                               {r.citationUrls && r.citationUrls.length > 0 ? (
                                 <div className="tooltip-container" style={{ display: 'inline-block' }}>
@@ -4256,8 +5209,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                           <div>
                             <div style={{ fontSize: '11px', color: '#64748b' }}>AI Positie</div>
-                            <div style={{ fontSize: '20px', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
-                              {baselinePoint?.position && baselinePoint.position !== '-' ? baselinePoint.position : (kw.position || '—')}
+                            <div style={{ fontSize: '20px', fontWeight: 700, color: '#0f172a', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
+                              {formatPositionHash(baselinePoint?.position && baselinePoint.position !== '-' ? baselinePoint.position : kw.position) || '—'}
                             </div>
                           </div>
                           <div>
@@ -4293,12 +5246,14 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                           <div>
                             <div style={{ fontSize: '11px', color: '#64748b' }}>AI Positie</div>
                             <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
-                              <span style={{ fontSize: '20px', fontWeight: 700, color: '#0f172a' }}>
-                                {kw.position || latestPoint?.position || '—'}
+                              <span style={{ fontSize: '20px', fontWeight: 700, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+                                {formatPositionHash(kw.position !== '-' ? kw.position : latestPoint?.position) || '—'}
                               </span>
-                              {posDiff !== null && posDiff !== 0 && (
-                                <span style={{ fontSize: '11px', fontWeight: 600, color: posDiff > 0 ? '#059669' : '#dc2626' }}>
-                                  {posDiff > 0 ? `+${posDiff}` : `${posDiff}`}
+                              {posDiff !== null && Math.abs(posDiff) >= 0.05 && (
+                                <span style={{ fontSize: '11px', fontWeight: 700, color: posDiff > 0 ? '#15803d' : '#dc2626', fontVariantNumeric: 'tabular-nums' }}>
+                                  {posDiff > 0
+                                    ? `▲ +${posDiff.toFixed(1).replace('.', ',')}`
+                                    : `▼ ${posDiff.toFixed(1).replace('.', ',')}`}
                                 </span>
                               )}
                             </div>
@@ -4368,44 +5323,31 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                         <thead>
                           <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', fontSize: '11.5px', color: '#64748b' }}>
                             <th style={{ padding: '10px 18px', fontWeight: 600 }}>Prompt</th>
-                            <th style={{ padding: '10px 18px', fontWeight: 600, width: '185px' }}>0-meting</th>
-                            <th style={{ padding: '10px 18px', fontWeight: 600, width: '185px' }}>Actueel</th>
-                            <th style={{ padding: '10px 18px', fontWeight: 600, width: '130px' }}>Verloop</th>
+                            <th style={{ padding: '10px 18px', fontWeight: 600, width: '180px' }}>Vermeld per AI</th>
+                            <th style={{ padding: '10px 18px', fontWeight: 600, width: '100px' }}>Positie</th>
+                            <th style={{ padding: '10px 18px', fontWeight: 600, width: '120px' }}>Trend</th>
                           </tr>
                         </thead>
                         <tbody>
                           {(kw.prompts || []).map((p, pIdx) => {
                             const pHistory = Array.isArray(p.history) && p.history.length > 0 ? p.history : [];
                             const pBase = p.baseline || pHistory[0];
-                            const baseMentioned = Boolean(pBase?.mentioned);
-                            const currMentioned = Boolean(p.brand_mentioned || p.status === 'Cited' || p.mentioned);
-
-                            let deltaText = 'Gelijk';
-                            let deltaColor = '#64748b';
-                            if (!baseMentioned && currMentioned) {
-                              deltaText = 'Nieuw vermeld';
-                              deltaColor = '#059669';
-                            } else if (baseMentioned && !currMentioned) {
-                              deltaText = 'Niet meer vermeld';
-                              deltaColor = '#dc2626';
-                            } else if (baseMentioned && currMentioned) {
-                              deltaText = 'Behouden';
-                              deltaColor = '#059669';
-                            }
+                            const currMentioned = Boolean(p.brand_mentioned || p.status === 'Cited' || p.mentioned || Number(p.totalMentions || 0) > 0);
+                            const trend = formatPromptTrendInfo(p, pBase);
 
                             return (
                               <tr key={pIdx} style={{ borderBottom: '1px solid #f1f5f9' }}>
                                 <td style={{ padding: '12px 18px', fontWeight: 500, color: '#0f172a' }}>
                                   {p.text}
                                 </td>
-                                <td style={{ padding: '12px 18px', color: baseMentioned ? '#334155' : '#94a3b8', fontSize: '12.5px' }}>
-                                  {formatPromptMentionBadge(pBase)}
+                                <td style={{ padding: '12px 18px' }}>
+                                  <EngineDotsIndicator prompt={p} />
                                 </td>
-                                <td style={{ padding: '12px 18px', color: currMentioned ? '#047857' : '#64748b', fontWeight: currMentioned ? 600 : 400, fontSize: '12.5px' }}>
-                                  {formatPromptMentionBadge(p)}
+                                <td style={{ padding: '12px 18px', color: currMentioned ? '#0f172a' : '#94a3b8', fontWeight: currMentioned ? 700 : 400, fontSize: '12.5px', fontVariantNumeric: 'tabular-nums' }}>
+                                  {currMentioned ? (formatPositionHash(p.position) || '—') : '—'}
                                 </td>
-                                <td style={{ padding: '12px 18px', fontSize: '12px', fontWeight: 600, color: deltaColor }}>
-                                  {deltaText}
+                                <td title={trend.tooltip} style={{ padding: '12px 18px', fontSize: '12.5px', fontWeight: trend.direction === 'same' ? 500 : 700, color: trend.color, fontVariantNumeric: 'tabular-nums' }}>
+                                  {trend.symbol} {trend.label}
                                 </td>
                               </tr>
                             );
@@ -4502,22 +5444,29 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
               )}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {(kw.prompts || []).map((p, pIdx) => renderSinglePromptCard(p, pIdx, kw, isEditMode))}
-              {(kw.prompts || []).length === 0 && (
-                <div style={{
-                  padding: '28px 20px',
-                  borderRadius: '10px',
-                  border: '1px dashed #d1d5db',
-                  backgroundColor: '#f9fafb',
-                  textAlign: 'center',
-                  color: '#6b7280',
-                  fontSize: '13px'
-                }}>
-                  Er zijn nog geen prompts ingesteld voor zoekwoord <strong>"{kw.text}"</strong>. Voeg hieronder zelf uw eigen prompt(s) toe of klik op "Genereer 3 AI Prompts".
+            {(kw.prompts || []).length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', backgroundColor: '#ffffff' }}>
+                  {renderPromptsColumnHeader()}
+                  {(kw.prompts || []).map((p, pIdx) =>
+                    renderSinglePromptCard(p, pIdx, kw, isEditMode, pIdx === (kw.prompts || []).length - 1)
+                  )}
                 </div>
-              )}
-            </div>
+                {renderPromptsInlineLegend()}
+              </div>
+            ) : (
+              <div style={{
+                padding: '28px 20px',
+                borderRadius: '10px',
+                border: '1px dashed #d1d5db',
+                backgroundColor: '#f9fafb',
+                textAlign: 'center',
+                color: '#6b7280',
+                fontSize: '13px'
+              }}>
+                Er zijn nog geen prompts ingesteld voor zoekwoord <strong>"{kw.text}"</strong>. Voeg hieronder zelf uw eigen prompt(s) toe of klik op "Genereer 3 AI Prompts".
+              </div>
+            )}
 
             {!isReadOnly && (
               <div style={{
@@ -4640,1047 +5589,1276 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
           </div>
         )}
 
+        </div>
       </div>
     );
   }
 
   // --- MAIN KEYWORDS LIST VIEW ---
+  const measuredPrompts = allPromptsList.filter(p =>
+    Number(p.totalModels || 0) > 0 || p.status === 'Cited' || p.status === 'Not Cited'
+  );
+
+  // 1. AI-zichtbaarheid (% vermeldingen / uitgevoerde metingen) + verschil t.o.v. 0-meting
+  const currTotalChecks = measuredPrompts.reduce((sum, p) => sum + Math.max(0, Number(p.totalModels || 0)), 0);
+  const currTotalMentions = measuredPrompts.reduce((sum, p) => sum + Math.max(0, Number(p.totalMentions || 0)), 0);
+  const currVisibilityPct = currTotalChecks > 0 ? Math.round((currTotalMentions / currTotalChecks) * 100) : 0;
+
+  const baseTotalChecks = measuredPrompts.reduce((sum, p) => {
+    const b = p.baseline || (Array.isArray(p.history) && p.history.length > 0 ? p.history[0] : null);
+    return sum + Math.max(0, Number(b?.totalModels ?? p.totalModels ?? 0));
+  }, 0);
+  const baseTotalMentions = measuredPrompts.reduce((sum, p) => {
+    const b = p.baseline || (Array.isArray(p.history) && p.history.length > 0 ? p.history[0] : null);
+    return sum + Math.max(0, Number(b?.totalMentions ?? p.totalMentions ?? 0));
+  }, 0);
+  const baseVisibilityPct = baseTotalChecks > 0 ? Math.round((baseTotalMentions / baseTotalChecks) * 100) : 0;
+  const visDeltaPt = currVisibilityPct - baseVisibilityPct;
+
+  // 2. Gemiddelde positie (alleen waar vermeld) + verschil t.o.v. 0-meting (lager = beter)
+  const currPositions = measuredPrompts
+    .filter(p => p.mentioned || Number(p.totalMentions || 0) > 0)
+    .map(p => parsePositionFloat(p.position))
+    .filter(v => v !== null);
+  const currAvgPos = currPositions.length > 0
+    ? (currPositions.reduce((a, b) => a + b, 0) / currPositions.length)
+    : null;
+
+  const basePositions = measuredPrompts
+    .map(p => {
+      const b = p.baseline || (Array.isArray(p.history) && p.history.length > 0 ? p.history[0] : null);
+      const bMent = b ? Boolean(b.mentioned || Number(b.totalMentions || 0) > 0) : Boolean(p.mentioned);
+      return bMent ? parsePositionFloat(b ? b.position : p.position) : null;
+    })
+    .filter(v => v !== null);
+  const baseAvgPos = basePositions.length > 0
+    ? (basePositions.reduce((a, b) => a + b, 0) / basePositions.length)
+    : null;
+
+  // 3. Prompts met vermelding (X van Y) + verschil t.o.v. 0-meting
+  const currPromptsWithMention = allPromptsList.filter(p =>
+    p.status === 'Cited' || p.mentioned || Number(p.totalMentions || 0) > 0
+  ).length;
+  const basePromptsWithMention = allPromptsList.filter(p => {
+    const b = p.baseline || (Array.isArray(p.history) && p.history.length > 0 ? p.history[0] : null);
+    return b
+      ? Boolean(b.mentioned || Number(b.totalMentions || 0) > 0)
+      : Boolean(p.status === 'Cited' || p.mentioned);
+  }).length;
+  const promptsMentionDelta = currPromptsWithMention - basePromptsWithMention;
+
+  // 4. Andere merken genoemd (gem. per prompt)
+  const compPerPromptList = measuredPrompts
+    .map(p => {
+      const rawBrands = Math.max(0, Number(p.brandsCount || 0));
+      const isMent = Boolean(p.mentioned || Number(p.totalMentions || 0) > 0);
+      return Math.max(0, rawBrands - (isMent && rawBrands > 0 ? 1 : 0));
+    })
+    .filter(n => n > 0);
+  const avgCompetitorsPerPrompt = compPerPromptList.length > 0
+    ? Math.round(compPerPromptList.reduce((a, b) => a + b, 0) / compPerPromptList.length)
+    : 0;
+
+  // Subtitle dates: laatste meting & 0-meting
+  const latestRawDate = allPromptsList.map(p => p.lastUpdated).filter(Boolean)[0]
+    || activeKeywords.map(k => k.last_updated).filter(Boolean)[0]
+    || null;
+  const baselineRawDates = allPromptsList
+    .map(p => p.baseline?.date || p.baseline?.displayDate || (Array.isArray(p.history) && p.history[0] ? (p.history[0].date || p.history[0].displayDate) : null))
+    .filter(Boolean)
+    .sort();
+  const latestDateFormatted = formatDutchLongDate(latestRawDate);
+  const baselineDateFormatted = formatDutchLongDate(baselineRawDates[0]);
+  const workspaceDisplay = activeWorkspace || 'jouw merk';
+
+  // Groepeer zichtbare prompts per zoekterm (met eigen kaart + subtotaal per groep)
+  const promptGroups = [];
+  activeKeywords.forEach((kw) => {
+    const kwPrompts = filteredAllPrompts.filter(p => p._keywordObj && p._keywordObj.id === kw.id);
+    if (kwPrompts.length > 0) {
+      promptGroups.push({
+        key: `kw_${kw.id}`,
+        label: kw.text,
+        kwObj: kw,
+        prompts: kwPrompts
+      });
+    }
+  });
+  const standaloneFiltered = filteredAllPrompts.filter(p => !p._keywordObj);
+  if (standaloneFiltered.length > 0) {
+    promptGroups.push({
+      key: 'standalone',
+      label: promptGroups.length > 0 ? 'Overige zoekvragen' : 'Alle zoekvragen',
+      kwObj: null,
+      prompts: standaloneFiltered
+    });
+  }
+
+  // Bepaal grootste verschuiving per groep voor de samenvattingsbalk
+  const groupShifts = promptGroups
+    .filter(g => g.kwObj)
+    .map((g) => {
+      const cM = g.prompts.reduce((s, p) => s + Math.max(0, Number(p.totalMentions || 0)), 0);
+      const bM = g.prompts.reduce((s, p) => {
+        const b = p.baseline || (Array.isArray(p.history) && p.history[0] ? p.history[0] : null);
+        return s + Math.max(0, Number(b?.totalMentions ?? p.totalMentions ?? 0));
+      }, 0);
+      return { label: g.label, delta: cM - bM };
+    });
+  const mostDroppedGroup = [...groupShifts].sort((a, b) => a.delta - b.delta).find(g => g.delta < 0);
+  const mostGainedGroup = [...groupShifts].sort((a, b) => b.delta - a.delta).find(g => g.delta > 0);
+
   return (
     <div className="fade-in" style={{
-      padding: '40px 48px',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '32px',
-      backgroundColor: '#ffffff',
+      padding: '32px 36px 64px',
+      backgroundColor: '#F6F6F9',
       minHeight: '100%',
       width: '100%',
-      maxWidth: '100%',
       boxSizing: 'border-box',
       flex: 1
     }}>
+      <div style={{
+        maxWidth: '1240px',
+        margin: '0 auto',
+        width: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '22px'
+      }}>
+        {renderPromptLimitAlert()}
+        {renderNulmetingBanner()}
 
-      {renderPromptLimitAlert()}
-      {renderNulmetingBanner()}
-
-      {/* Header bar (Compact) */}
-      <div data-tour="keywords-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-        <div style={{ minWidth: '260px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        {/* Page Header */}
+        <div data-tour="keywords-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+          <div style={{ minWidth: '260px' }}>
             <h1 style={{
-              fontSize: '25px',
-              fontWeight: 800,
-              color: '#111827',
-              fontFamily: "'Outfit', sans-serif",
-              letterSpacing: '-0.5px',
+              fontSize: '28px',
+              fontWeight: 600,
+              color: '#1C1B22',
+              letterSpacing: '-0.02em',
+              lineHeight: 1.2,
               margin: 0
             }}>
-              Prompts & Zoektermen
+              Prompts en zoektermen
             </h1>
-            <span
-              title="Geen harde promptlimiet. Extra prompts buiten uw pakket brengen extra API-/scankosten met zich mee."
-              style={{
-                fontSize: '11.5px',
-                fontWeight: 500,
-                padding: '3px 10px',
-                borderRadius: '6px',
-                backgroundColor: '#f4f4f5',
-                color: '#3f3f46',
-                border: '1px solid #e4e4e7',
-                cursor: 'help'
-              }}
-            >
-              {activePlanName} · {totalUsedPrompts}/{activeLimit} prompts{totalUsedPrompts > activeLimit ? ` (+${totalUsedPrompts - activeLimit} extra)` : ''}
-            </span>
+            <p style={{ color: '#5E5C6E', fontSize: '14px', margin: '6px 0 0 0', lineHeight: 1.45 }}>
+              Hoe vaak AI-assistenten {workspaceDisplay} noemen
+              {latestDateFormatted ? ` · laatste meting ${latestDateFormatted}` : ''}
+              {baselineDateFormatted ? ` · 0-meting ${baselineDateFormatted}` : ''}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             {isReadOnly && (
               <span style={{
-                fontSize: '11.5px',
+                fontSize: '12.5px',
                 fontWeight: 500,
-                padding: '3px 9px',
-                borderRadius: '6px',
-                backgroundColor: '#f4f4f5',
-                color: '#52525b',
-                border: '1px solid #e4e4e7'
+                padding: '8px 13px',
+                borderRadius: '10px',
+                backgroundColor: '#FFFFFF',
+                color: '#5E5C6E',
+                border: '1px solid #E6E5EE'
               }}>
-                Klantweergave
+                {activePlanName} · {totalUsedPrompts} van {activeLimit} prompts
               </span>
             )}
-          </div>
-          <p style={{ color: '#6b7280', fontSize: '12.5px', margin: '3px 0 0 0' }}>
-            {isReadOnly
-              ? `Live GEO resultaten en nulmeting voor ${activeWorkspace || 'uw merk'}.`
-              : `Beheer AI-prompts voor ${activeWorkspace ? activeWorkspace.replace(/\.(nl|com|eu|de|be|org|net|io|co|info|biz|[a-z]{2,8})$/i, '') : 'uw merk'}. Extra prompts boven ${activeLimit} zijn mogelijk tegen meerkosten.`}
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          {!isReadOnly && (
-            <button
-              type="button"
-              disabled={resettingNulmeting || allPromptsList.length === 0}
-              onClick={() => handleStartNewNulmeting({ label: activeWorkspace || 'dit project' })}
-              title="Optioneel: wis de bestaande historie en start handmatig een nieuwe 0-meting"
-              style={{
-                backgroundColor: '#ffffff',
-                color: '#64748b',
-                border: '1px solid #e2e8f0',
-                borderRadius: '8px',
-                padding: '7px 11px',
-                fontSize: '12px',
-                fontWeight: 500,
-                cursor: (resettingNulmeting || allPromptsList.length === 0) ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px'
-              }}
-            >
-              <RefreshCw size={13} className={resettingNulmeting ? 'spin' : ''} />
-              0-meting
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleExportProjectCsv}
-            style={{
-              backgroundColor: '#ffffff',
-              color: '#334155',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              padding: '7px 12px',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px'
-            }}
-            title="Exporteer alle prompts, nulmeting en zoektermen naar CSV (Excel)"
-          >
-            <Download size={14} style={{ color: '#64748b' }} />
-            CSV
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setReportKeywordId(null);
-              setReportModalOpen(true);
-            }}
-            style={{
-              backgroundColor: '#ffffff',
-              color: '#334155',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              padding: '7px 13px',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-            title="Bekijk en download de SalesWizard PDF Rapportage voor al uw prompts en stijgingen"
-          >
-            <FileText size={14} style={{ color: '#64748b' }} />
-            Rapportage
-          </button>
-          {!isReadOnly && (
-            <>
+            {!isReadOnly && (
               <button
                 type="button"
-                disabled={rescrapingAllPrompts || activeCrawlingPrompts.length > 0 || allPromptsList.length === 0}
-                onClick={handleRescrapeAllPrompts}
-                title="Scrape direct alle actieve prompts opnieuw (behoudt de bestaande 0-meting en historie)"
+                disabled={resettingNulmeting || allPromptsList.length === 0}
+                onClick={() => handleStartNewNulmeting({ label: activeWorkspace || 'dit project' })}
+                title="Optioneel: wis de bestaande historie en start handmatig een nieuwe 0-meting"
                 style={{
-                  backgroundColor: '#f8fafc',
-                  color: '#0f172a',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '8px',
-                  padding: '7px 13px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: (rescrapingAllPrompts || activeCrawlingPrompts.length > 0 || allPromptsList.length === 0) ? 'not-allowed' : 'pointer',
+                  backgroundColor: '#FFFFFF',
+                  color: '#2B2A33',
+                  border: '1px solid #DAD8E5',
+                  borderRadius: '10px',
+                  padding: '9px 13px',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  cursor: (resettingNulmeting || allPromptsList.length === 0) ? 'not-allowed' : 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px'
                 }}
               >
-                <RotateCw size={14} className={(rescrapingAllPrompts || activeCrawlingPrompts.length > 0) ? 'spin' : ''} />
-                {(rescrapingAllPrompts || activeCrawlingPrompts.length > 0)
-                  ? 'Scrapen bezig...'
-                  : 'Alle prompts opnieuw scrapen'}
+                <RefreshCw size={14} className={resettingNulmeting ? 'spin' : ''} style={{ color: '#440099' }} />
+                0-meting
               </button>
-              <button
-                type="button"
-                onClick={() => setIsAdding(!isAdding)}
-                style={{
-                  backgroundColor: '#440099',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '7px 15px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px'
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#5a1bb8'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#440099'}
-              >
-                <Plus size={15} />
-                Prompts toevoegen
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Add Prompts & Optional Keywords Form (Prompts-first!) */}
-      {!isReadOnly && isAdding && (
-        <form onSubmit={handleAddKeywords} style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-          padding: '22px',
-          border: '1px solid #e2e8f0',
-          borderRadius: '10px',
-          backgroundColor: '#f8fafc'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <h3 style={{ fontSize: '15px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px', color: '#0f172a', margin: 0 }}>
-              Prompts toevoegen (zoektermen zijn optioneel)
-            </h3>
-            <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-              Extra prompts boven uw pakketbundel zijn mogelijk tegen meerkosten
-            </span>
-          </div>
-
-          {/* 1. Primary: Prompts opgeven */}
-          <div style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            padding: '14px 16px',
-            borderRadius: '8px',
-            backgroundColor: '#ffffff',
-            border: '1px solid #e2e8f0'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-              <label style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a' }}>
-                1. Prompts opgeven (1 prompt per regel)
-              </label>
-              <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-                Prompts vormen de basis van de AI-meting
-              </span>
-            </div>
-            <textarea
-              rows={4}
-              placeholder={"Welke partij is een betrouwbare keuze voor onze dienstverlening?\nWat zijn de beste aanbieders en ervaringen in deze branche?\nWelke specialist wordt het meest aanbevolen?"}
-              value={customPromptsOnAdd}
-              onChange={(e) => setCustomPromptsOnAdd(e.target.value)}
+            )}
+            <button
+              type="button"
+              onClick={handleExportProjectCsv}
               style={{
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: '8px',
-                border: '1px solid #d1d5db',
+                backgroundColor: '#FFFFFF',
+                color: '#2B2A33',
+                border: '1px solid #DAD8E5',
+                borderRadius: '10px',
+                padding: '9px 14px',
                 fontSize: '13px',
-                lineHeight: 1.5
+                fontWeight: 500,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
               }}
-            />
-            {activeKeywords.length > 0 && !keywordInput.trim() && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '4px' }}>
-                <label style={{ fontSize: '12px', fontWeight: 500, color: '#475569' }}>
-                  Optioneel koppelen aan bestaande zoekterm:
-                </label>
-                <select
-                  value={directPromptKeywordId}
-                  onChange={(e) => setDirectPromptKeywordId(e.target.value)}
+              title="Exporteer alle prompts, nulmeting en zoektermen naar CSV (Excel)"
+            >
+              <Download size={14} style={{ color: '#440099' }} />
+              CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReportKeywordId(null);
+                setReportModalOpen(true);
+              }}
+              style={{
+                backgroundColor: '#FFFFFF',
+                color: '#2B2A33',
+                border: '1px solid #DAD8E5',
+                borderRadius: '10px',
+                padding: '9px 14px',
+                fontSize: '13px',
+                fontWeight: 500,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+              title="Bekijk en download de PDF-rapportage voor dit project"
+            >
+              <FileText size={14} style={{ color: '#440099' }} />
+              Rapportage
+            </button>
+            {!isReadOnly && (
+              <>
+                <button
+                  type="button"
+                  disabled={rescrapingAllPrompts || activeCrawlingPrompts.length > 0 || allPromptsList.length === 0}
+                  onClick={handleRescrapeAllPrompts}
+                  title="Scrape direct alle actieve prompts opnieuw (behoudt de bestaande 0-meting en historie)"
                   style={{
-                    padding: '6px 10px',
-                    borderRadius: '6px',
-                    border: '1px solid #d1d5db',
-                    fontSize: '12px',
-                    backgroundColor: '#ffffff',
-                    color: '#0f172a',
-                    fontWeight: 500
+                    backgroundColor: '#FFFFFF',
+                    color: '#2B2A33',
+                    border: '1px solid #DAD8E5',
+                    borderRadius: '10px',
+                    padding: '9px 14px',
+                    fontSize: '13px',
+                    fontWeight: 500,
+                    cursor: (rescrapingAllPrompts || activeCrawlingPrompts.length > 0 || allPromptsList.length === 0) ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
                   }}
                 >
-                  <option value="">— Niet koppelen (losse prompts) —</option>
-                  {activeKeywords.map(k => (
-                    <option key={k.id} value={k.id}>{k.text}</option>
-                  ))}
-                </select>
-              </div>
+                  <RotateCw size={14} className={(rescrapingAllPrompts || activeCrawlingPrompts.length > 0) ? 'spin' : ''} style={{ color: '#440099' }} />
+                  {(rescrapingAllPrompts || activeCrawlingPrompts.length > 0) ? 'Meting bezig...' : 'Opnieuw meten'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAdding(!isAdding)}
+                  style={{
+                    backgroundColor: '#440099',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    borderRadius: '10px',
+                    padding: '9px 16px',
+                    fontSize: '13.5px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    transition: 'background-color 0.14s ease'
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#36007A'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#440099'; }}
+                >
+                  <Plus size={15} />
+                  <span>Prompt toevoegen</span>
+                  <span style={{ opacity: 0.78, fontWeight: 400, fontSize: '12.5px', marginLeft: '2px', fontVariantNumeric: 'tabular-nums' }}>
+                    {totalUsedPrompts} van {activeLimit}
+                  </span>
+                </button>
+              </>
             )}
           </div>
+        </div>
 
-          {/* 2. Optional: Nieuwe zoektermen toevoegen */}
-          <div style={{
+        {/* Add Prompts & Optional Keywords Form (Dashed Lavender Card) */}
+        {!isReadOnly && isAdding && (
+          <form onSubmit={handleAddKeywords} style={{
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px',
-            padding: '12px 14px',
-            borderRadius: '8px',
-            backgroundColor: '#ffffff',
-            border: '1px solid #e2e8f0'
+            gap: '16px',
+            padding: '22px 24px',
+            border: '1px dashed #C9C2F5',
+            borderRadius: '12px',
+            backgroundColor: '#FFFFFF'
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-              <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155' }}>
-                2. Optioneel: nieuwe zoektermen toevoegen (komma-gescheiden)
-              </label>
-              <button
-                type="button"
-                onClick={handleRecommendKeywords}
-                disabled={recommending}
-                style={{
-                  fontSize: '11.5px',
-                  fontWeight: 600,
-                  color: '#334155',
-                  backgroundColor: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '6px',
-                  padding: '4px 10px',
-                  cursor: recommending ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px'
-                }}
-              >
-                {recommending ? (
-                  <>
-                    <Loader2 size={12} className="spin" />
-                    Aanbevelen...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles size={12} style={{ color: '#64748b' }} />
-                    Suggesties ophalen
-                  </>
-                )}
-              </button>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#1C1B22', margin: 0 }}>
+                Nieuwe prompts toevoegen
+              </h3>
+              <span style={{ fontSize: '12px', color: '#6B6979' }}>
+                De eerste meting vormt automatisch de 0-meting
+              </span>
             </div>
-            <input
-              type="text"
-              placeholder="Optioneel: bijv. uw dienst, productnaam, specialist in regio (laat leeg om alleen prompts toe te voegen)"
-              value={keywordInput}
-              onChange={(e) => setKeywordInput(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '9px 12px',
-                borderRadius: '8px',
-                border: '1px solid #d1d5db',
-                fontSize: '13px'
-              }}
-            />
 
-            {keywordInput.trim().length > 0 && (
-              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', marginTop: '4px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#1C1B22' }}>
+                Wat zou een klant aan ChatGPT of Google AI vragen? (1 prompt per regel)
+              </label>
+              <textarea
+                rows={3}
+                placeholder={"Welke partij is een betrouwbare keuze voor onze dienstverlening?\nWat zijn de beste aanbieders en ervaringen in deze branche?"}
+                value={customPromptsOnAdd}
+                onChange={(e) => setCustomPromptsOnAdd(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '10px 14px',
+                  borderRadius: '10px',
+                  border: '1px solid #DAD8E5',
+                  fontSize: '13.5px',
+                  color: '#1C1B22',
+                  lineHeight: 1.5
+                }}
+              />
+              {activeKeywords.length > 0 && !keywordInput.trim() && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '2px' }}>
+                  <label style={{ fontSize: '12.5px', color: '#5E5C6E' }}>
+                    Koppelen aan bestaande zoekterm (optioneel):
+                  </label>
+                  <select
+                    value={directPromptKeywordId}
+                    onChange={(e) => setDirectPromptKeywordId(e.target.value)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: '10px',
+                      border: '1px solid #DAD8E5',
+                      fontSize: '12.5px',
+                      backgroundColor: '#FFFFFF',
+                      color: '#1C1B22',
+                      fontWeight: 500
+                    }}
+                  >
+                    <option value="">— Niet koppelen (losse prompts) —</option>
+                    {activeKeywords.map(k => (
+                      <option key={k.id} value={k.id}>{k.text}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              padding: '14px 16px',
+              borderRadius: '10px',
+              backgroundColor: '#FAFAFC',
+              border: '1px solid #EEEDF3'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                <label style={{ fontSize: '12.5px', fontWeight: 500, color: '#2B2A33' }}>
+                  Optioneel: nieuwe zoektermen toevoegen (komma-gescheiden)
+                </label>
+                <button
+                  type="button"
+                  onClick={handleRecommendKeywords}
+                  disabled={recommending}
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    color: '#440099',
+                    backgroundColor: '#F4F1FD',
+                    border: '1px solid #DCD7FA',
+                    borderRadius: '999px',
+                    padding: '4px 12px',
+                    cursor: recommending ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px'
+                  }}
+                >
+                  {recommending ? (
+                    <>
+                      <Loader2 size={12} className="spin" />
+                      Suggesties laden...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={12} style={{ color: '#440099' }} />
+                      Suggesties ophalen
+                    </>
+                  )}
+                </button>
+              </div>
+              <input
+                type="text"
+                placeholder="Bijv. jouw dienst, productnaam of regio (laat leeg om alleen prompts toe te voegen)"
+                value={keywordInput}
+                onChange={(e) => setKeywordInput(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '9px 14px',
+                  borderRadius: '10px',
+                  border: '1px solid #DAD8E5',
+                  backgroundColor: '#FFFFFF',
+                  fontSize: '13px',
+                  color: '#1C1B22'
+                }}
+              />
+
+              {keywordInput.trim().length > 0 && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', marginTop: '2px' }}>
                   <input
                     type="checkbox"
                     checked={generateAiPromptsOnAdd}
                     onChange={(e) => setGenerateAiPromptsOnAdd(e.target.checked)}
-                    style={{ width: '15px', height: '15px', accentColor: '#18181b', cursor: 'pointer' }}
+                    style={{ width: '15px', height: '15px', accentColor: '#440099', cursor: 'pointer' }}
                   />
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#0f172a' }}>
-                    Automatisch 3 AI prompts per nieuwe zoekterm genereren
+                  <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#1C1B22' }}>
+                    Automatisch 3 AI-prompts per nieuwe zoekterm genereren
                   </span>
+                </label>
+              )}
+            </div>
+
+            {(() => {
+              const enteredKws = keywordInput.split(',').map(k => k.trim()).filter(Boolean);
+              const customLinesCount = customPromptsOnAdd.split(/\r?\n/).map(s => s.trim()).filter(Boolean).length;
+              const countPrompts = (generateAiPromptsOnAdd ? enteredKws.length * 3 : 0) + customLinesCount;
+              const newTotal = totalUsedPrompts + countPrompts;
+              const extraBeyondPlan = Math.max(0, newTotal - activeLimit);
+
+              return (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '10px'
+                }}>
+                  <span style={{ fontSize: '12.5px', color: '#5E5C6E' }}>
+                    Toe te voegen: <strong style={{ color: '#1C1B22' }}>{countPrompts} prompt(s)</strong>
+                    {enteredKws.length > 0 ? ` · ${enteredKws.length} zoekterm(en)` : ''}
+                    {' · '}
+                    {extraBeyondPlan > 0
+                      ? `na toevoegen ${newTotal} prompts (+${extraBeyondPlan} buiten bundel van ${activeLimit})`
+                      : `verbruik na toevoegen: ${newTotal} van ${activeLimit}`}
+                  </span>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setIsAdding(false)}
+                      style={{
+                        padding: '9px 16px',
+                        borderRadius: '10px',
+                        border: '1px solid #DAD8E5',
+                        fontSize: '13px',
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                        backgroundColor: '#FFFFFF',
+                        color: '#2B2A33'
+                      }}
+                    >
+                      Annuleren
+                    </button>
+                    <button
+                      type="submit"
+                      style={{
+                        padding: '9px 18px',
+                        borderRadius: '10px',
+                        backgroundColor: '#440099',
+                        color: '#FFFFFF',
+                        fontWeight: 500,
+                        fontSize: '13px',
+                        border: 'none',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Toevoegen
+                    </button>
+                  </div>
                 </div>
-              </label>
-            )}
+              );
+            })()}
+          </form>
+        )}
+
+        {/* Live Crawl & Scrape Progress Banner */}
+        {renderLiveCrawlProgressBanner()}
+
+        {/* Data-Driven Callout Summary Banner */}
+        {currTotalChecks > 0 && (() => {
+          const isDown = visDeltaPt < 0;
+          const isUp = visDeltaPt > 0;
+          const bg = isDown ? '#FFF7E8' : (isUp ? '#EAF6F0' : '#F4F1FD');
+          const border = isDown ? '#F1DDB3' : (isUp ? '#BFE3D0' : '#DCD7FA');
+          const textColor = isDown ? '#4A3300' : (isUp ? '#0B5E43' : '#2B2A33');
+          const iconColor = isDown ? '#8A5A00' : (isUp ? '#12805C' : '#440099');
+
+          return (
+            <div style={{
+              backgroundColor: bg,
+              border: `1px solid ${border}`,
+              borderRadius: '12px',
+              padding: '13px 18px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '12px',
+              fontSize: '13.5px',
+              lineHeight: 1.5,
+              color: textColor
+            }}>
+              {isDown
+                ? <AlertCircle size={18} style={{ color: iconColor, flexShrink: 0, marginTop: '2px' }} />
+                : <Info size={18} style={{ color: iconColor, flexShrink: 0, marginTop: '2px' }} />}
+              <div>
+                <strong>{workspaceDisplay}</strong> wordt in <strong>{currVisibilityPct}%</strong> van de AI-antwoorden genoemd
+                {baseTotalChecks > 0 && (
+                  visDeltaPt !== 0
+                    ? `, bij de 0-meting was dat ${baseVisibilityPct}%.`
+                    : `, gelijk aan de 0-meting (${currTotalMentions} van ${currTotalChecks} metingen).`
+                )}
+                {isDown && mostDroppedGroup && ` De terugloop zit vooral bij zoekvragen rond “${mostDroppedGroup.label}”.`}
+                {isUp && mostGainedGroup && ` De sterkste groei zit bij zoekvragen rond “${mostGainedGroup.label}”.`}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* 4 Flat KPI Cards */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))',
+          gap: '16px'
+        }}>
+          {/* Card 1: AI-zichtbaarheid */}
+          <div style={{ padding: '18px 20px', borderRadius: '12px', border: '1px solid #E6E5EE', backgroundColor: '#FFFFFF' }}>
+            <div style={{ fontSize: '13px', fontWeight: 400, color: '#5E5C6E' }}>
+              <TermTooltip
+                label="AI-zichtbaarheid"
+                text="Het percentage van alle uitgevoerde AI-metingen waarin jouw merk wordt genoemd (vermeldingen gedeeld door metingen over alle 6 AI-zoekmachines)."
+              />
+            </div>
+            <div style={{ fontSize: '30px', fontWeight: 600, color: '#1C1B22', marginTop: '6px', lineHeight: 1.15, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
+              {currTotalChecks > 0 ? `${currVisibilityPct}%` : '—'}
+            </div>
+            <div style={{ fontSize: '12.5px', marginTop: '6px', fontVariantNumeric: 'tabular-nums' }}>
+              {currTotalChecks === 0 ? (
+                <span style={{ color: '#6B6979' }}>wachten op meting</span>
+              ) : visDeltaPt > 0 ? (
+                <span style={{ color: '#12805C', fontWeight: 500 }}>▲ +{visDeltaPt} pt t.o.v. 0-meting ({baseVisibilityPct}%)</span>
+              ) : visDeltaPt < 0 ? (
+                <span style={{ color: '#B42318', fontWeight: 500 }}>▼ {Math.abs(visDeltaPt)} pt t.o.v. 0-meting ({baseVisibilityPct}%)</span>
+              ) : (
+                <span style={{ color: '#5E5C6E' }}>= gelijk aan 0-meting</span>
+              )}
+            </div>
           </div>
 
-          {(() => {
-            const enteredKws = keywordInput.split(',').map(k => k.trim()).filter(Boolean);
-            const customLinesCount = customPromptsOnAdd.split(/\r?\n/).map(s => s.trim()).filter(Boolean).length;
-            const countPrompts = (generateAiPromptsOnAdd ? enteredKws.length * 3 : 0) + customLinesCount;
-            const newTotal = totalUsedPrompts + countPrompts;
-            const extraBeyondPlan = Math.max(0, newTotal - activeLimit);
+          {/* Card 2: Gemiddelde positie */}
+          <div style={{ padding: '18px 20px', borderRadius: '12px', border: '1px solid #E6E5EE', backgroundColor: '#FFFFFF' }}>
+            <div style={{ fontSize: '13px', fontWeight: 400, color: '#5E5C6E' }}>
+              <TermTooltip
+                label="Gemiddelde positie"
+                text="De gemiddelde aanbevelingsplek in de AI-antwoorden waarin jouw merk voorkomt (#1,0 = altijd als eerste genoemd; lager getal is beter)."
+              />
+            </div>
+            <div style={{ fontSize: '30px', fontWeight: 600, color: '#1C1B22', marginTop: '6px', lineHeight: 1.15, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
+              {currAvgPos !== null ? formatPositionHash(currAvgPos) : '—'}
+            </div>
+            <div style={{ fontSize: '12.5px', marginTop: '6px', fontVariantNumeric: 'tabular-nums' }}>
+              {currAvgPos === null ? (
+                <span style={{ color: '#6B6979' }}>nog geen vermeldingen</span>
+              ) : baseAvgPos === null ? (
+                <span style={{ color: '#12805C', fontWeight: 500 }}>▲ nieuw genoemd</span>
+              ) : currAvgPos < baseAvgPos - 0.05 ? (
+                <span style={{ color: '#12805C', fontWeight: 500 }}>▲ was {formatPositionHash(baseAvgPos)}</span>
+              ) : currAvgPos > baseAvgPos + 0.05 ? (
+                <span style={{ color: '#B42318', fontWeight: 500 }}>▼ was {formatPositionHash(baseAvgPos)}</span>
+              ) : (
+                <span style={{ color: '#5E5C6E' }}>= gelijk ({formatPositionHash(baseAvgPos)})</span>
+              )}
+            </div>
+          </div>
 
-            return (
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '10px 14px',
-                borderRadius: '8px',
-                backgroundColor: '#ffffff',
-                border: '1px solid #e2e8f0',
-                fontSize: '12px',
-                color: '#475569',
-                flexWrap: 'wrap',
-                gap: '8px'
-              }}>
-                <span>
-                  Toe te voegen: <strong style={{ color: '#0f172a' }}>{countPrompts} prompt(s)</strong>
-                  {enteredKws.length > 0 ? ` en ${enteredKws.length} zoekterm(en)` : ''}
-                </span>
-                <span>
-                  {extraBeyondPlan > 0
-                    ? `Na toevoegen: ${newTotal} prompts (${extraBeyondPlan} extra boven bundel van ${activeLimit}).`
-                    : `Totaal na toevoegen: ${newTotal} / ${activeLimit} prompts.`}
-                </span>
-              </div>
-            );
-          })()}
+          {/* Card 3: Prompts met vermelding */}
+          <div style={{ padding: '18px 20px', borderRadius: '12px', border: '1px solid #E6E5EE', backgroundColor: '#FFFFFF' }}>
+            <div style={{ fontSize: '13px', fontWeight: 400, color: '#5E5C6E' }}>
+              <TermTooltip
+                label="Prompts met vermelding"
+                text="Bij hoeveel van de gemonitorde zoekvragen jouw merk in minimaal één AI-zoekmachine naar voren komt."
+              />
+            </div>
+            <div style={{ fontSize: '30px', fontWeight: 600, color: '#1C1B22', marginTop: '6px', lineHeight: 1.15, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
+              {currPromptsWithMention} van {allPromptsList.length}
+            </div>
+            <div style={{ fontSize: '12.5px', marginTop: '6px', fontVariantNumeric: 'tabular-nums' }}>
+              {allPromptsList.length === 0 ? (
+                <span style={{ color: '#6B6979' }}>geen actieve prompts</span>
+              ) : promptsMentionDelta > 0 ? (
+                <span style={{ color: '#12805C', fontWeight: 500 }}>▲ +{promptsMentionDelta} t.o.v. 0-meting</span>
+              ) : promptsMentionDelta < 0 ? (
+                <span style={{ color: '#B42318', fontWeight: 500 }}>▼ {promptsMentionDelta} t.o.v. 0-meting</span>
+              ) : (
+                <span style={{ color: '#5E5C6E' }}>= gelijk</span>
+              )}
+            </div>
+          </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+          {/* Card 4: Andere merken genoemd */}
+          <div style={{ padding: '18px 20px', borderRadius: '12px', border: '1px solid #E6E5EE', backgroundColor: '#FFFFFF' }}>
+            <div style={{ fontSize: '13px', fontWeight: 400, color: '#5E5C6E' }}>
+              <TermTooltip
+                label="Andere merken genoemd"
+                text="Gemiddeld aantal andere bedrijven en merken dat per zoekvraag door de AI-zoekmachines wordt genoemd."
+              />
+            </div>
+            <div style={{ fontSize: '30px', fontWeight: 600, color: '#1C1B22', marginTop: '6px', lineHeight: 1.15, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
+              {avgCompetitorsPerPrompt}
+            </div>
+            <div style={{ fontSize: '12.5px', color: '#5E5C6E', marginTop: '6px' }}>
+              gemiddeld per prompt
+            </div>
+          </div>
+        </div>
+
+        {/* Ontwikkeling over tijd Chart */}
+        {allPromptsList.length > 0 && (
+          <ProjectDevelopmentChart
+            prompts={measuredPrompts}
+            workspaceLabel={workspaceDisplay}
+            metric={projectChartMetric}
+            onMetricChange={setProjectChartMetric}
+            currVisibilityPct={currVisibilityPct}
+            baseVisibilityPct={baseVisibilityPct}
+            currAvgPos={currAvgPos}
+            baseAvgPos={baseAvgPos}
+            latestDateLabel={latestDateFormatted}
+            baselineDateLabel={baselineDateFormatted}
+          />
+        )}
+
+        {/* Combined View Switcher Tabs + Right Filter Input */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+          borderBottom: '1px solid #E6E5EE',
+          gap: '16px',
+          flexWrap: 'wrap',
+          marginTop: '4px'
+        }}>
+          <div style={{ display: 'flex', gap: '22px' }}>
             <button
               type="button"
-              onClick={() => setIsAdding(false)}
+              onClick={() => setMainViewTab('all_prompts')}
               style={{
-                padding: '8px 16px',
-                borderRadius: '6px',
-                border: '1px solid #d1d5db',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                backgroundColor: '#ffffff'
-              }}
-            >
-              Annuleren
-            </button>
-            <button
-              type="submit"
-              style={{
-                padding: '8px 18px',
-                borderRadius: '6px',
-                backgroundColor: 'var(--brand-primary)',
-                color: 'white',
-                fontWeight: 700,
-                fontSize: '13px',
-                border: 'none',
+                padding: '10px 2px 12px',
+                fontSize: '14px',
+                fontWeight: mainViewTab === 'all_prompts' ? 600 : 500,
+                color: mainViewTab === 'all_prompts' ? '#1C1B22' : '#6B6979',
+                borderBottom: mainViewTab === 'all_prompts' ? '2px solid #440099' : '2px solid transparent',
+                marginBottom: '-1px',
+                backgroundColor: 'transparent',
+                borderTop: 'none',
+                borderLeft: 'none',
+                borderRight: 'none',
                 cursor: 'pointer'
               }}
             >
-              Prompts Opslaan & Scannen
+              Alle prompts · {allPromptsList.length}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMainViewTab('keywords')}
+              style={{
+                padding: '10px 2px 12px',
+                fontSize: '14px',
+                fontWeight: mainViewTab === 'keywords' ? 600 : 500,
+                color: mainViewTab === 'keywords' ? '#1C1B22' : '#6B6979',
+                borderBottom: mainViewTab === 'keywords' ? '2px solid #440099' : '2px solid transparent',
+                marginBottom: '-1px',
+                backgroundColor: 'transparent',
+                borderTop: 'none',
+                borderLeft: 'none',
+                borderRight: 'none',
+                cursor: 'pointer'
+              }}
+            >
+              Zoektermen en concurrenten · {activeKeywords.length}
             </button>
           </div>
-        </form>
-      )}
 
-      {/* Live Crawl & Scrape Progress Banner */}
-      {renderLiveCrawlProgressBanner()}
-
-      {/* Main View Switcher Tabs: 1. Alle Prompts (Totaaloverzicht) | 2. Zoektermen & Concurrenten */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        borderBottom: '1px solid #e2e8f0',
-        gap: '12px',
-        flexWrap: 'wrap'
-      }}>
-        <div style={{ display: 'flex', gap: '6px' }}>
-          <button
-            type="button"
-            onClick={() => setMainViewTab('all_prompts')}
-            style={{
-              padding: '11px 16px',
-              fontSize: '13.5px',
-              fontWeight: mainViewTab === 'all_prompts' ? 700 : 500,
-              color: mainViewTab === 'all_prompts' ? '#0f172a' : '#64748b',
-              borderBottom: mainViewTab === 'all_prompts' ? '2px solid #440099' : '2px solid transparent',
-              backgroundColor: 'transparent',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px'
-            }}
-          >
-            <span>Alle prompts</span>
-            <span style={{
-              fontSize: '11px',
-              fontWeight: 600,
-              padding: '1px 7px',
-              borderRadius: '999px',
-              backgroundColor: mainViewTab === 'all_prompts' ? '#f1f5f9' : '#f8fafc',
-              color: mainViewTab === 'all_prompts' ? '#0f172a' : '#64748b'
-            }}>
-              {allPromptsList.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMainViewTab('keywords')}
-            style={{
-              padding: '11px 16px',
-              fontSize: '13.5px',
-              fontWeight: mainViewTab === 'keywords' ? 700 : 500,
-              color: mainViewTab === 'keywords' ? '#0f172a' : '#64748b',
-              borderBottom: mainViewTab === 'keywords' ? '2px solid #440099' : '2px solid transparent',
-              backgroundColor: 'transparent',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px'
-            }}
-          >
-            <span>Zoektermen &amp; concurrenten</span>
-            <span style={{
-              fontSize: '11px',
-              fontWeight: 600,
-              padding: '1px 7px',
-              borderRadius: '999px',
-              backgroundColor: mainViewTab === 'keywords' ? '#f1f5f9' : '#f8fafc',
-              color: mainViewTab === 'keywords' ? '#0f172a' : '#64748b'
-            }}>
-              {activeKeywords.length}
-            </span>
-          </button>
+          <div style={{ position: 'relative', width: '270px', maxWidth: '100%', paddingBottom: '8px' }}>
+            <Search size={15} style={{ position: 'absolute', left: '12px', top: 'calc(50% - 4px)', transform: 'translateY(-50%)', color: '#8C8A99' }} />
+            <input
+              type="text"
+              placeholder={mainViewTab === 'all_prompts' ? 'Filter op prompt of zoekterm' : 'Filter op zoekterm'}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{
+                width: '100%',
+                height: '36px',
+                padding: '0 12px 0 34px',
+                borderRadius: '10px',
+                border: '1px solid #DAD8E5',
+                fontSize: '13px',
+                backgroundColor: '#FFFFFF',
+                color: '#1C1B22',
+                outline: 'none',
+                boxSizing: 'border-box'
+              }}
+            />
+          </div>
         </div>
 
-        {onOpenGuide && (
-          <button
-            type="button"
-            onClick={onOpenGuide}
-            title="Bekijk de legenda en uitleg van alle begrippen"
-            style={{
-              padding: '6px 12px',
-              marginBottom: '6px',
-              borderRadius: '6px',
-              backgroundColor: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              color: '#475569',
-              fontSize: '12px',
-              fontWeight: 600,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              cursor: 'pointer'
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f5f0ff'; e.currentTarget.style.color = '#440099'; e.currentTarget.style.borderColor = '#e4d9f7'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#f8fafc'; e.currentTarget.style.color = '#475569'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
-          >
-            <BookOpen size={13} />
-            Legenda &amp; Begrippen
-          </button>
-        )}
-      </div>
+        {/* VIEW 1: ALLE PROMPTS (PER ZOEKTERM GEGROEPEERD IN EIGEN KAARTEN) */}
+        {mainViewTab === 'all_prompts' && (
+          promptGroups.length > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              {promptGroups.map((grp) => {
+                const grpMentions = grp.prompts.reduce((s, p) => s + Math.max(0, Number(p.totalMentions || 0)), 0);
+                const grpChecks = grp.prompts.reduce((s, p) => s + Math.max(0, Number(p.totalModels || 0)), 0);
+                const grpBaseMentions = grp.prompts.reduce((s, p) => {
+                  const b = p.baseline || (Array.isArray(p.history) && p.history[0] ? p.history[0] : null);
+                  return s + Math.max(0, Number(b?.totalMentions ?? p.totalMentions ?? 0));
+                }, 0);
+                const grpBaseChecks = grp.prompts.reduce((s, p) => {
+                  const b = p.baseline || (Array.isArray(p.history) && p.history[0] ? p.history[0] : null);
+                  return s + Math.max(0, Number(b?.totalModels ?? p.totalModels ?? 0));
+                }, 0);
+                const grpPosValues = grp.prompts
+                  .filter(p => p.mentioned || Number(p.totalMentions || 0) > 0)
+                  .map(p => parsePositionFloat(p.position))
+                  .filter(v => v !== null);
+                const grpAvgPos = grpPosValues.length > 0
+                  ? formatPositionHash(grpPosValues.reduce((a, b) => a + b, 0) / grpPosValues.length)
+                  : null;
 
-      {/* Filter box */}
-      <div style={{ position: 'relative', width: '100%' }}>
-        <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-        <input
-          type="text"
-          placeholder={mainViewTab === 'all_prompts' ? 'Filter door alle prompts of zoektermen...' : 'Filter zoektermen...'}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '9px 14px 9px 40px',
-            borderRadius: '8px',
-            border: '1px solid #e2e8f0',
-            fontSize: '13.5px',
-            backgroundColor: '#ffffff',
-            color: '#0f172a',
-            outline: 'none'
-          }}
-        />
-      </div>
+                return (
+                  <div key={grp.key} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {grp.label && (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'baseline',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '12px',
+                        padding: '0 2px'
+                      }}>
+                        {grp.kwObj ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedKeyword(grp.kwObj);
+                              setDetailTab('rankings');
+                            }}
+                            title="Open merkranglijst en details voor deze zoekterm"
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              padding: 0,
+                              fontSize: '16px',
+                              fontWeight: 600,
+                              color: '#1C1B22',
+                              cursor: 'pointer',
+                              letterSpacing: '-0.01em'
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.color = '#440099'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.color = '#1C1B22'; }}
+                          >
+                            {grp.label}
+                          </button>
+                        ) : (
+                          <span style={{ fontSize: '16px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.01em' }}>
+                            {grp.label}
+                          </span>
+                        )}
 
-      {/* VIEW 1: ALLE PROMPTS (TOTAALOVERZICHT) */}
-      {mainViewTab === 'all_prompts' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {/* Calm Uniform Summary Strip */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: '12px'
-          }}>
-            <div style={{ padding: '14px 18px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>
-                <TermTooltip label="Totaal prompts" text="Totaal aantal actieve AI-zoekvragen die voor dit project worden gemonitord in de 6 AI-zoekmachines." />
-              </div>
-              <div style={{ fontSize: '22px', fontWeight: 700, color: '#0f172a', marginTop: '3px' }}>{allPromptsList.length}</div>
-            </div>
-            <div style={{ padding: '14px 18px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>
-                <TermTooltip label="Vermeld in AI" text="Aantal prompts waarbij uw merk of website door minimaal één AI-zoekmachine in het antwoord wordt genoemd." />
-              </div>
-              <div style={{ fontSize: '22px', fontWeight: 700, color: '#047857', marginTop: '3px' }}>
-                {allPromptsList.filter(p => p.status === 'Cited' || p.mentioned).length}
-              </div>
-            </div>
-            <div style={{ padding: '14px 18px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>
-                <TermTooltip label="Losse prompts" text="Zelfstandige AI-zoekvragen die direct op het project draaien zonder koppeling aan een los zoekwoord." />
-              </div>
-              <div style={{ fontSize: '22px', fontWeight: 700, color: '#0f172a', marginTop: '3px' }}>{standalonePrompts.length}</div>
-            </div>
-            <div style={{ padding: '14px 18px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff' }}>
-              <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>
-                <TermTooltip label="Actieve zoektermen" text="Aantal actieve Google-zoektermen waarop zoekvolume en concurrentierankings worden bijgehouden." />
-              </div>
-              <div style={{ fontSize: '22px', fontWeight: 700, color: '#0f172a', marginTop: '3px' }}>{activeKeywords.length}</div>
-            </div>
-          </div>
+                        <div style={{ fontSize: '12.5px', color: '#5E5C6E', fontVariantNumeric: 'tabular-nums' }}>
+                          {grpChecks > 0 ? (
+                            <>
+                              <span>{grpMentions} van {grpChecks} antwoorden</span>
+                              {grpAvgPos && <span> · gem. positie {grpAvgPos}</span>}
+                              {grpBaseChecks > 0 && (
+                                grpMentions > grpBaseMentions ? (
+                                  <span style={{ color: '#12805C', fontWeight: 500 }}> · ▲ was {grpBaseMentions} van {grpBaseChecks}</span>
+                                ) : grpMentions < grpBaseMentions ? (
+                                  <span style={{ color: '#B42318', fontWeight: 500 }}> · ▼ was {grpBaseMentions} van {grpBaseChecks}</span>
+                                ) : (
+                                  <span> · = gelijk</span>
+                                )
+                              )}
+                            </>
+                          ) : (
+                            <span>{grp.prompts.length} {grp.prompts.length === 1 ? 'prompt' : 'prompts'}</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
-          {filteredAllPrompts.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {filteredAllPrompts.map((p, pIdx) => renderSinglePromptCard(p, pIdx, p._keywordObj || null, true))}
+                    <div style={{
+                      backgroundColor: '#FFFFFF',
+                      border: '1px solid #E6E5EE',
+                      borderRadius: '12px',
+                      overflow: 'hidden'
+                    }}>
+                      {renderPromptsColumnHeader()}
+                      {grp.prompts.map((p, pIdx) =>
+                        renderSinglePromptCard(p, pIdx, grp.kwObj, true, pIdx === grp.prompts.length - 1)
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {renderPromptsInlineLegend()}
             </div>
           ) : (
             <div style={{
-              padding: '36px 24px',
+              padding: '38px 24px',
               borderRadius: '12px',
-              border: '1px dashed #d1d5db',
-              backgroundColor: '#f9fafb',
+              border: '1px dashed #C9C2F5',
+              backgroundColor: '#FFFFFF',
               textAlign: 'center',
-              color: '#6b7280',
+              color: '#5E5C6E',
               fontSize: '14px'
             }}>
-              Er zijn nog geen prompts gevonden voor dit project. Klik rechtsboven op <strong>"+ Prompts Toevoegen"</strong> om direct uw prompts in te voeren (zoektermen zijn niet verplicht).
+              Er zijn nog geen prompts gevonden voor dit project. Klik rechtsboven op <strong>Prompt toevoegen</strong> om te starten.
             </div>
-          )}
-        </div>
-      )}
+          )
+        )}
 
-      {/* VIEW 2: ZOEKTERMEN & CONCURRENTEN */}
-      {mainViewTab === 'keywords' && (
-        <>
-
-          {/* Bulk actions */}
-          {!isReadOnly && selectedKeywordIds.length > 0 && (
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              backgroundColor: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: '8px',
-              padding: '10px 16px',
-              marginTop: '12px',
-              width: '100%'
-            }}>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
-                {selectedKeywordIds.length} zoektermen geselecteerd
-              </span>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <button
-                  type="button"
-                  onClick={handleBulkRescrapeKeywords}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '6px',
-                    border: '1px solid #cbd5e1',
-                    backgroundColor: '#ffffff',
-                    color: '#0f172a',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <RotateCw size={13} />
-                  Opnieuw scrapen
-                </button>
-                <button
-                  type="button"
-                  onClick={handleBulkArchiveKeywords}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '6px',
-                    border: '1px solid #e2e8f0',
-                    backgroundColor: '#ffffff',
-                    color: '#475569',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <Archive size={13} />
-                  Archiveren
-                </button>
-                <button
-                  type="button"
-                  onClick={handleBulkDeleteKeywords}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '6px',
-                    border: '1px solid #fecaca',
-                    backgroundColor: '#fef2f2',
-                    color: '#dc2626',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <Trash2 size={13} />
-                  Verwijderen
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Keywords Table */}
-          <div data-tour="keywords-table" style={{ width: '100%', overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                  {!isReadOnly && (
-                    <th style={{ padding: '12px 16px', width: '40px' }}>
-                      <input
-                        type="checkbox"
-                        checked={filteredKeywords.length > 0 && selectedKeywordIds.length === filteredKeywords.length}
-                        onChange={handleSelectAllKeywords}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </th>
-                  )}
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
-                    <TermTooltip label="Keyword" title="Zoekterm (Keyword)" text="Het zoekwoord waarop bijbehorende AI-prompts, zoekvolume en concurrenten worden vergeleken." />
-                  </th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
-                    <TermTooltip label="Rank" title="Rank (Concurrentieranglijst)" text="Uw plek op de merkranglijst t.o.v. alle concurrenten voor deze zoekterm, gesorteerd op Share of Voice (#1 = het vaakst genoemd door AI)." />
-                  </th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
-                    <TermTooltip label="Share of Voice" title="Share of Voice (%)" text="Het percentage van de gemeten AI-antwoorden (ChatGPT, Gemini, Perplexity, Google AI & Claude) waarin uw merk wordt genoemd." />
-                  </th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
-                    <TermTooltip label="Position" title="AI Positie (Position)" text="De gemiddelde plek bínnen het AI-antwoord op de momenten dat uw merk wordt genoemd (1.0 = altijd helemaal bovenaan als eerste aanbevolen)." />
-                  </th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
-                    <TermTooltip label="Search Volume" title="Maandelijks Zoekvolume" text="Gemiddeld aantal maandelijkse zoekopdrachten in Google Nederland (live Google Ads data via DataForSEO; '< 10' bij zeer specifieke nichetermen)." />
-                  </th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563' }}>
-                    <TermTooltip label="Top Brands" title="Meest Zichtbare Merken" text="De vijf bedrijven/concurrenten met de hoogste zichtbaarheid rondom deze zoekterm." />
-                  </th>
-                  <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 600, color: '#4b5563', textAlign: 'center', width: '90px', cursor: 'help' }} title="Acties zoals analyseren of archiveren">
-                    {isReadOnly ? 'Details' : 'Actions'}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredKeywords.map((kw) => {
-                  const isKwScanning = kw.is_crawling || (kw.prompts || []).some(p => p.status === 'pending' || p.status === 'processing' || p.status === 'crawling' || scanningPrompts[p.id]);
-
-                  return (
-                    <tr
-                      key={kw.id}
-                      style={{
-                        cursor: 'pointer',
-                        borderBottom: '1px solid #f3f4f6',
-                        backgroundColor: isKwScanning ? '#f8faff' : 'transparent',
-                        transition: 'background-color 0.15s ease'
-                      }}
-                      onClick={() => {
-                        setSelectedKeyword(kw);
-                        setDetailTab('rankings');
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = isKwScanning ? '#f0f7ff' : '#f9fafb'}
-                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = isKwScanning ? '#f8faff' : 'transparent'}
-                    >
-                      {!isReadOnly && (
-                        <td style={{ padding: '16px', width: '40px' }} onClick={(e) => e.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            checked={selectedKeywordIds.includes(kw.id)}
-                            onChange={(e) => handleSelectKeyword(kw.id, e.target.checked)}
-                          />
-                        </td>
-                      )}
-                      <td style={{ padding: '16px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontWeight: 600, color: '#0f172a', fontSize: '14px' }}>{kw.text}</span>
-                          {isKwScanning && (
-                            <span style={{
-                              fontSize: '11px',
-                              padding: '2px 8px',
-                              borderRadius: '12px',
-                              backgroundColor: '#eff6ff',
-                              color: '#2563eb',
-                              fontWeight: 600,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              border: '1px solid #bfdbfe'
-                            }}>
-                              <Loader2 size={10} className="spin" /> Scannen
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td style={{ padding: '16px', fontWeight: 600, color: kw.rank !== '-' ? '#0f172a' : '#94a3b8' }}>
-                        {isKwScanning ? (
-                          <span style={{ color: '#2563eb', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 500 }}>
-                            <Loader2 size={12} className="spin" /> Scannen...
-                          </span>
-                        ) : (
-                          kw.rank
-                        )}
-                      </td>
-
-                      <td style={{ padding: '16px' }}>
-                        {isKwScanning ? (
-                          <span style={{ color: '#2563eb', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 500 }}>
-                            <Loader2 size={12} className="spin" /> Analyseren...
-                          </span>
-                        ) : (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{ fontSize: '13px', fontWeight: 600, minWidth: '32px', color: '#0f172a' }}>{kw.sov}%</span>
-                            <div style={{ width: '72px', height: '4px', borderRadius: '2px', backgroundColor: '#e2e8f0', overflow: 'hidden' }}>
-                              <div style={{
-                                width: `${kw.sov}%`,
-                                height: '100%',
-                                backgroundColor: '#475569',
-                                borderRadius: '2px'
-                              }}></div>
-                            </div>
-                          </div>
-                        )}
-                      </td>
-
-                      <td style={{ padding: '16px', fontWeight: 600, color: '#374151' }}>
-                        {isKwScanning ? (
-                          <span style={{ color: '#9ca3af' }}>-</span>
-                        ) : (
-                          kw.position
-                        )}
-                      </td>
-
-                      <td style={{ padding: '16px', color: '#6b7280' }}>
-                        {kw.volume}
-                      </td>
-
-                      <td style={{ padding: '16px' }}>
-                        <div style={{ display: 'flex', gap: '4px' }}>
-                          {(kw.brands || []).slice(0, 5).map((brandKey, bIdx) => {
-                            const details = getBrandLogo(brandKey);
-                            return (
-                              <FaviconImage
-                                key={brandKey || bIdx}
-                                domain={details.domain}
-                                fallbackLabel={details.label}
-                                fallbackBg={details.color}
-                                fallbackColor={details.text}
-                                size={22}
-                                style={{ border: '1px solid #ffffff', borderRadius: '50%' }}
-                              />
-                            );
-                          })}
-                        </div>
-                      </td>
-
-                      <td style={{ padding: '16px' }} onClick={(e) => { if (!isReadOnly) e.stopPropagation(); }}>
-                        {isReadOnly ? (
-                          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', color: 'var(--brand-primary)', fontSize: '12px', fontWeight: 700 }}>
-                            Bekijken <ChevronRight size={14} />
-                          </div>
-                        ) : (
-                          <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
-                            <button
-                              type="button"
-                              onClick={(e) => handleRescrapeKeyword(kw.id, e)}
-                              title="Keyword rankings en AI-prompts opnieuw scrapen"
-                              disabled={rescrapingKeywords[kw.id]}
-                              style={{
-                                padding: '6px',
-                                borderRadius: '4px',
-                                border: 'none',
-                                background: 'none',
-                                cursor: rescrapingKeywords[kw.id] ? 'not-allowed' : 'pointer',
-                                color: rescrapingKeywords[kw.id] ? '#2563eb' : '#9ca3af',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                              onMouseEnter={(e) => { if (!rescrapingKeywords[kw.id]) e.currentTarget.style.color = '#2563eb'; }}
-                              onMouseLeave={(e) => { if (!rescrapingKeywords[kw.id]) e.currentTarget.style.color = '#9ca3af'; }}
-                            >
-                              <RotateCw size={14} className={rescrapingKeywords[kw.id] ? 'spin' : ''} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); handleArchiveKeyword(kw); }}
-                              title="Zoekwoord Archiveren"
-                              style={{ padding: '6px', borderRadius: '4px', border: 'none', background: 'none', cursor: 'pointer', color: '#9ca3af' }}
-                              onMouseEnter={(e) => { e.currentTarget.style.color = '#f59e0b'; }}
-                              onMouseLeave={(e) => { e.currentTarget.style.color = '#9ca3af'; }}
-                            >
-                              <Archive size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); handleDeleteKeyword(kw); }}
-                              title="Zoekterm & gekoppelde prompts definitief verwijderen"
-                              style={{
-                                padding: '6px',
-                                borderRadius: '4px',
-                                border: 'none',
-                                background: 'none',
-                                cursor: 'pointer',
-                                color: '#94a3b8',
-                                display: 'inline-flex',
-                                alignItems: 'center'
-                              }}
-                              onMouseEnter={(e) => { e.currentTarget.style.color = '#dc2626'; }}
-                              onMouseLeave={(e) => { e.currentTarget.style.color = '#94a3b8'; }}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Collapsible Archived Keywords Accordion */}
-          {!isReadOnly && (
-            <div style={{ marginTop: '24px' }}>
-              <button
-                type="button"
-                onClick={() => setIsArchivedOpen(!isArchivedOpen)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  backgroundColor: '#f9fafb',
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  color: '#4b5563',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  padding: '10px 14px',
-                  width: '100%',
-                  justifyContent: 'space-between',
-                  transition: 'background-color 0.15s ease'
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f3f4f6'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#f9fafb'}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Archive size={15} style={{ color: '#d97706' }} />
-                  <span>Gearchiveerde zoekwoorden ({archivedKeywords.length})</span>
-                  <span style={{ fontSize: '11px', color: '#9ca3af', fontWeight: 400 }}>
-                    (tellen niet mee in de actieve prompts; kunnen hersteld of definitief verwijderd worden)
-                  </span>
+        {/* VIEW 2: ZOEKTERMEN EN CONCURRENTEN */}
+        {mainViewTab === 'keywords' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {!isReadOnly && selectedKeywordIds.length > 0 && (
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #DCD7FA',
+                borderRadius: '12px',
+                padding: '10px 16px',
+                width: '100%'
+              }}>
+                <span style={{ fontSize: '13px', fontWeight: 500, color: '#1C1B22' }}>
+                  {selectedKeywordIds.length} zoektermen geselecteerd
+                </span>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={handleBulkRescrapeKeywords}
+                    style={{
+                      padding: '7px 12px',
+                      borderRadius: '10px',
+                      border: '1px solid #DAD8E5',
+                      backgroundColor: '#FFFFFF',
+                      color: '#2B2A33',
+                      fontSize: '12.5px',
+                      fontWeight: 500,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <RotateCw size={13} style={{ color: '#440099' }} />
+                    Opnieuw meten
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBulkArchiveKeywords}
+                    style={{
+                      padding: '7px 12px',
+                      borderRadius: '10px',
+                      border: '1px solid #DAD8E5',
+                      backgroundColor: '#FFFFFF',
+                      color: '#5E5C6E',
+                      fontSize: '12.5px',
+                      fontWeight: 500,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <Archive size={13} />
+                    Archiveren
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBulkDeleteKeywords}
+                    style={{
+                      padding: '7px 12px',
+                      borderRadius: '10px',
+                      border: '1px solid #FECACA',
+                      backgroundColor: '#FEF2F2',
+                      color: '#B42318',
+                      fontSize: '12.5px',
+                      fontWeight: 500,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <Trash2 size={13} />
+                    Verwijderen
+                  </button>
                 </div>
-                {isArchivedOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-              </button>
+              </div>
+            )}
 
-              {isArchivedOpen && (
-                archivedKeywords.length > 0 ? (
-                  <div style={{ marginTop: '10px', overflowX: 'auto', backgroundColor: '#ffffff', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
-                      <thead>
-                        <tr style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: '#f9fafb', color: '#6b7280', fontSize: '12px' }}>
-                          <th style={{ padding: '10px 16px' }}>Zoekwoord</th>
-                          <th style={{ padding: '10px 16px' }}>Prompts</th>
-                          <th style={{ padding: '10px 16px' }}>Rank</th>
-                          <th style={{ padding: '10px 16px' }}>Share of Voice</th>
-                          <th style={{ padding: '10px 16px' }}>Volume</th>
-                          <th style={{ padding: '10px 16px', textAlign: 'right' }}>Actie</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {archivedKeywords.map(kw => (
-                          <tr key={kw.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                            <td style={{ padding: '10px 16px', fontWeight: 500, color: '#374151' }}>
-                              <span style={{ textDecoration: 'line-through', color: '#9ca3af', marginRight: '8px' }}>{kw.text}</span>
-                              <span style={{ fontSize: '10px', color: '#b45309', backgroundColor: '#fef3c7', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>Gearchiveerd</span>
-                            </td>
-                            <td style={{ padding: '10px 16px', color: '#6b7280' }}>
-                              {(kw.prompts || []).length} prompt{(kw.prompts || []).length === 1 ? '' : 's'}
-                            </td>
-                            <td style={{ padding: '10px 16px', color: '#9ca3af' }}>{kw.rank}</td>
-                            <td style={{ padding: '10px 16px', color: '#9ca3af' }}>{kw.sov}%</td>
-                            <td style={{ padding: '10px 16px', color: '#9ca3af' }}>{kw.volume}</td>
-                            <td style={{ padding: '10px 16px', textAlign: 'right' }}>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => handleRestoreKeyword(kw)}
-                                  style={{
-                                    fontSize: '12px',
-                                    padding: '5px 12px',
-                                    borderRadius: '6px',
-                                    backgroundColor: '#ffffff',
-                                    border: '1px solid #d1d5db',
-                                    color: '#1f2937',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '5px'
-                                  }}
-                                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f3f4f6'; e.currentTarget.style.borderColor = '#9ca3af'; }}
-                                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#ffffff'; e.currentTarget.style.borderColor = '#d1d5db'; }}
-                                  title="Herstel dit zoekwoord naar de actieve lijst"
-                                >
-                                  <RotateCcw size={13} />
-                                  Dearchiveren
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteKeyword(kw)}
-                                  style={{
-                                    fontSize: '12px',
-                                    padding: '5px 12px',
-                                    borderRadius: '6px',
-                                    backgroundColor: '#fef2f2',
-                                    border: '1px solid #fecaca',
-                                    color: '#dc2626',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '5px'
-                                  }}
-                                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#fee2e2'; }}
-                                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#fef2f2'; }}
-                                  title="Verwijder dit zoekwoord en bijbehorende prompts definitief"
-                                >
-                                  <Trash2 size={13} />
-                                  Verwijderen
-                                </button>
+            <div data-tour="keywords-table" style={{
+              width: '100%',
+              overflowX: 'auto',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #E6E5EE',
+              borderRadius: '12px'
+            }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #E6E5EE', backgroundColor: '#FAFAFC' }}>
+                    {!isReadOnly && (
+                      <th style={{ padding: '12px 16px', width: '40px' }}>
+                        <input
+                          type="checkbox"
+                          checked={filteredKeywords.length > 0 && selectedKeywordIds.length === filteredKeywords.length}
+                          onChange={handleSelectAllKeywords}
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ accentColor: '#440099' }}
+                        />
+                      </th>
+                    )}
+                    <th style={{ padding: '12px 18px', fontSize: '12px', fontWeight: 500, color: '#5E5C6E' }}>
+                      <TermTooltip label="Zoekterm" title="Zoekterm" text="Het zoekwoord waarop bijbehorende AI-prompts, zoekvolume en concurrenten worden vergeleken." />
+                    </th>
+                    <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 500, color: '#5E5C6E' }}>
+                      <TermTooltip label="Plek in ranglijst" title="Concurrentieranglijst" text="Jouw plek t.o.v. alle concurrenten voor deze zoekterm, gesorteerd op zichtbaarheid (#1 = het vaakst genoemd door AI)." />
+                    </th>
+                    <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 500, color: '#5E5C6E' }}>
+                      <TermTooltip label="AI-zichtbaarheid" title="Share of Voice (%)" text="Het percentage van de gemeten AI-antwoorden rond deze zoekterm waarin jouw merk wordt genoemd." />
+                    </th>
+                    <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 500, color: '#5E5C6E' }}>
+                      <TermTooltip label="Gem. positie" title="Gemiddelde positie" text="De gemiddelde plek binnen het AI-antwoord op de momenten dat jouw merk wordt genoemd (#1,0 = helemaal bovenaan)." />
+                    </th>
+                    <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 500, color: '#5E5C6E' }}>
+                      <TermTooltip label="Zoekvolume" title="Maandelijks zoekvolume" text="Gemiddeld aantal maandelijkse zoekopdrachten in Google Nederland." />
+                    </th>
+                    <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 500, color: '#5E5C6E' }}>
+                      <TermTooltip label="Meest genoemde merken" title="Meest zichtbare merken" text="De vijf bedrijven of concurrenten met de hoogste zichtbaarheid rond deze zoekterm." />
+                    </th>
+                    <th style={{ padding: '12px 16px', fontSize: '12px', fontWeight: 500, color: '#5E5C6E', textAlign: 'center', width: '100px' }}>
+                      {isReadOnly ? 'Details' : 'Acties'}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredKeywords.map((kw, kIdx) => {
+                    const isKwScanning = kw.is_crawling || (kw.prompts || []).some(p => p.status === 'pending' || p.status === 'processing' || p.status === 'crawling' || scanningPrompts[p.id]);
+
+                    return (
+                      <tr
+                        key={kw.id}
+                        style={{
+                          cursor: 'pointer',
+                          borderBottom: kIdx < filteredKeywords.length - 1 ? '1px solid #EEEDF3' : 'none',
+                          backgroundColor: isKwScanning ? '#FAFAFC' : '#FFFFFF',
+                          transition: 'background-color 0.12s ease'
+                        }}
+                        onClick={() => {
+                          setSelectedKeyword(kw);
+                          setDetailTab('rankings');
+                        }}
+                        onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#FAFAFC'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = isKwScanning ? '#FAFAFC' : '#FFFFFF'; }}
+                      >
+                        {!isReadOnly && (
+                          <td style={{ padding: '15px 16px', width: '40px' }} onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              checked={selectedKeywordIds.includes(kw.id)}
+                              onChange={(e) => handleSelectKeyword(kw.id, e.target.checked)}
+                              style={{ accentColor: '#440099' }}
+                            />
+                          </td>
+                        )}
+                        <td style={{ padding: '15px 18px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span style={{ fontWeight: 500, color: '#1C1B22', fontSize: '13.5px' }}>{kw.text}</span>
+                            {isKwScanning && (
+                              <span style={{
+                                fontSize: '11px',
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                backgroundColor: '#F4F1FD',
+                                color: '#440099',
+                                fontWeight: 500,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                border: '1px solid #DCD7FA'
+                              }}>
+                                <Loader2 size={10} className="spin" /> Meting bezig
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td style={{ padding: '15px 16px', fontWeight: 500, fontSize: '13.5px', color: kw.rank !== '-' ? '#1C1B22' : '#8C8A99' }}>
+                          {isKwScanning ? (
+                            <span style={{ color: '#440099', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12.5px' }}>
+                              <Loader2 size={12} className="spin" /> Wordt gemeten…
+                            </span>
+                          ) : (
+                            kw.rank
+                          )}
+                        </td>
+
+                        <td style={{ padding: '15px 16px' }}>
+                          {isKwScanning ? (
+                            <span style={{ color: '#6B6979', fontSize: '12.5px' }}>—</span>
+                          ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <span style={{ fontSize: '13.5px', fontWeight: 500, minWidth: '34px', color: '#1C1B22', fontVariantNumeric: 'tabular-nums' }}>{kw.sov}%</span>
+                              <div style={{ width: '72px', height: '4px', borderRadius: '999px', backgroundColor: '#EEEDF3', overflow: 'hidden' }}>
+                                <div style={{
+                                  width: `${kw.sov}%`,
+                                  height: '100%',
+                                  backgroundColor: getVisibilityScoreTheme(kw.sov, 100).dotColor,
+                                  borderRadius: '999px'
+                                }} />
                               </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p style={{ fontSize: '13px', color: '#9ca3af', padding: '16px', fontStyle: 'italic', textAlign: 'center', backgroundColor: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb', marginTop: '10px' }}>
-                    Er zijn momenteel geen gearchiveerde zoekwoorden voor dit project.
-                  </p>
-                )
-              )}
-            </div>
-          )}
-        </>
-      )}
+                            </div>
+                          )}
+                        </td>
 
-      {reportModalOpen && (
-        <PromptReport
-          activeWorkspace={activeWorkspace}
-          initialKeywordId={reportKeywordId}
-          keywordsList={activeKeywords}
-          isModal={true}
-          onClose={() => setReportModalOpen(false)}
-        />
-      )}
+                        <td style={{ padding: '15px 16px', fontWeight: 500, fontSize: '13.5px', color: '#1C1B22', fontVariantNumeric: 'tabular-nums' }}>
+                          {isKwScanning ? (
+                            <span style={{ color: '#8C8A99' }}>—</span>
+                          ) : (
+                            formatPositionHash(kw.position) || '—'
+                          )}
+                        </td>
+
+                        <td style={{ padding: '15px 16px', color: '#5E5C6E', fontSize: '13.5px', fontVariantNumeric: 'tabular-nums' }}>
+                          {kw.volume}
+                        </td>
+
+                        <td style={{ padding: '15px 16px' }}>
+                          <div style={{ display: 'flex', gap: '4px' }}>
+                            {(kw.brands || []).slice(0, 5).map((brandKey, bIdx) => {
+                              const details = getBrandLogo(brandKey);
+                              return (
+                                <FaviconImage
+                                  key={brandKey || bIdx}
+                                  domain={details.domain}
+                                  fallbackLabel={details.label}
+                                  fallbackBg={details.color}
+                                  fallbackColor={details.text}
+                                  size={22}
+                                  style={{ border: '1px solid #FFFFFF', borderRadius: '50%' }}
+                                />
+                              );
+                            })}
+                          </div>
+                        </td>
+
+                        <td style={{ padding: '15px 16px' }} onClick={(e) => { if (!isReadOnly) e.stopPropagation(); }}>
+                          {isReadOnly ? (
+                            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', color: '#440099', fontSize: '12.5px', fontWeight: 500 }}>
+                              Bekijken <ChevronRight size={14} />
+                            </div>
+                          ) : (
+                            <div style={{ display: 'flex', gap: '3px', justifyContent: 'center' }}>
+                              <button
+                                type="button"
+                                onClick={(e) => handleRescrapeKeyword(kw.id, e)}
+                                title="Opnieuw meten"
+                                disabled={rescrapingKeywords[kw.id]}
+                                style={{
+                                  padding: '6px',
+                                  borderRadius: '8px',
+                                  border: 'none',
+                                  background: 'none',
+                                  cursor: rescrapingKeywords[kw.id] ? 'not-allowed' : 'pointer',
+                                  color: rescrapingKeywords[kw.id] ? '#440099' : '#6B6979',
+                                  display: 'flex',
+                                  alignItems: 'center'
+                                }}
+                                onMouseEnter={(e) => { if (!rescrapingKeywords[kw.id]) { e.currentTarget.style.color = '#440099'; e.currentTarget.style.backgroundColor = '#F4F1FD'; } }}
+                                onMouseLeave={(e) => { if (!rescrapingKeywords[kw.id]) { e.currentTarget.style.color = '#6B6979'; e.currentTarget.style.backgroundColor = 'transparent'; } }}
+                              >
+                                <RotateCw size={14} className={rescrapingKeywords[kw.id] ? 'spin' : ''} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); handleArchiveKeyword(kw); }}
+                                title="Zoekterm archiveren"
+                                style={{ padding: '6px', borderRadius: '8px', border: 'none', background: 'none', cursor: 'pointer', color: '#6B6979', display: 'flex', alignItems: 'center' }}
+                                onMouseEnter={(e) => { e.currentTarget.style.color = '#D97706'; e.currentTarget.style.backgroundColor = '#FFF7E8'; }}
+                                onMouseLeave={(e) => { e.currentTarget.style.color = '#6B6979'; e.currentTarget.style.backgroundColor = 'transparent'; }}
+                              >
+                                <Archive size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); handleDeleteKeyword(kw); }}
+                                title="Zoekterm en gekoppelde prompts definitief verwijderen"
+                                style={{ padding: '6px', borderRadius: '8px', border: 'none', background: 'none', cursor: 'pointer', color: '#8C8A99', display: 'flex', alignItems: 'center' }}
+                                onMouseEnter={(e) => { e.currentTarget.style.color = '#B42318'; e.currentTarget.style.backgroundColor = '#FEF2F2'; }}
+                                onMouseLeave={(e) => { e.currentTarget.style.color = '#8C8A99'; e.currentTarget.style.backgroundColor = 'transparent'; }}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Collapsible Archived Keywords Accordion */}
+            {!isReadOnly && (
+              <div style={{ marginTop: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setIsArchivedOpen(!isArchivedOpen)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #E6E5EE',
+                    borderRadius: '12px',
+                    fontSize: '13px',
+                    color: '#2B2A33',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    padding: '11px 16px',
+                    width: '100%',
+                    justifyContent: 'space-between'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Archive size={15} style={{ color: '#440099' }} />
+                    <span>Gearchiveerde zoektermen ({archivedKeywords.length})</span>
+                    <span style={{ fontSize: '12px', color: '#6B6979', fontWeight: 400 }}>
+                      · tellen niet mee in actieve prompts
+                    </span>
+                  </div>
+                  {isArchivedOpen ? <ChevronUp size={16} style={{ color: '#6B6979' }} /> : <ChevronDown size={16} style={{ color: '#6B6979' }} />}
+                </button>
+
+                {isArchivedOpen && (
+                  archivedKeywords.length > 0 ? (
+                    <div style={{ marginTop: '10px', overflowX: 'auto', backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E6E5EE' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                        <thead>
+                          <tr style={{ borderBottom: '1px solid #E6E5EE', backgroundColor: '#FAFAFC', color: '#5E5C6E', fontSize: '12px' }}>
+                            <th style={{ padding: '10px 16px', fontWeight: 500 }}>Zoekterm</th>
+                            <th style={{ padding: '10px 16px', fontWeight: 500 }}>Prompts</th>
+                            <th style={{ padding: '10px 16px', fontWeight: 500 }}>Ranglijst</th>
+                            <th style={{ padding: '10px 16px', fontWeight: 500 }}>Zichtbaarheid</th>
+                            <th style={{ padding: '10px 16px', fontWeight: 500 }}>Volume</th>
+                            <th style={{ padding: '10px 16px', fontWeight: 500, textAlign: 'right' }}>Actie</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {archivedKeywords.map(kw => (
+                            <tr key={kw.id} style={{ borderBottom: '1px solid #EEEDF3' }}>
+                              <td style={{ padding: '11px 16px', fontWeight: 500, color: '#2B2A33' }}>
+                                <span style={{ textDecoration: 'line-through', color: '#8C8A99', marginRight: '8px' }}>{kw.text}</span>
+                                <span style={{ fontSize: '11px', color: '#8A5A00', backgroundColor: '#FFF7E8', border: '1px solid #F1DDB3', padding: '2px 8px', borderRadius: '999px', fontWeight: 500 }}>Gearchiveerd</span>
+                              </td>
+                              <td style={{ padding: '11px 16px', color: '#5E5C6E' }}>
+                                {(kw.prompts || []).length} prompt{(kw.prompts || []).length === 1 ? '' : 's'}
+                              </td>
+                              <td style={{ padding: '11px 16px', color: '#8C8A99' }}>{kw.rank}</td>
+                              <td style={{ padding: '11px 16px', color: '#8C8A99' }}>{kw.sov}%</td>
+                              <td style={{ padding: '11px 16px', color: '#8C8A99' }}>{kw.volume}</td>
+                              <td style={{ padding: '11px 16px', textAlign: 'right' }}>
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRestoreKeyword(kw)}
+                                    style={{
+                                      fontSize: '12px',
+                                      padding: '6px 12px',
+                                      borderRadius: '10px',
+                                      backgroundColor: '#FFFFFF',
+                                      border: '1px solid #DAD8E5',
+                                      color: '#2B2A33',
+                                      fontWeight: 500,
+                                      cursor: 'pointer',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '5px'
+                                    }}
+                                  >
+                                    <RotateCcw size={13} style={{ color: '#440099' }} />
+                                    Herstellen
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteKeyword(kw)}
+                                    style={{
+                                      fontSize: '12px',
+                                      padding: '6px 12px',
+                                      borderRadius: '10px',
+                                      backgroundColor: '#FEF2F2',
+                                      border: '1px solid #FECACA',
+                                      color: '#B42318',
+                                      fontWeight: 500,
+                                      cursor: 'pointer',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '5px'
+                                    }}
+                                  >
+                                    <Trash2 size={13} />
+                                    Verwijderen
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: '13px', color: '#6B6979', padding: '16px', textAlign: 'center', backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E6E5EE', marginTop: '10px' }}>
+                      Er zijn momenteel geen gearchiveerde zoektermen voor dit project.
+                    </p>
+                  )
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {reportModalOpen && (
+          <PromptReport
+            activeWorkspace={activeWorkspace}
+            initialKeywordId={reportKeywordId}
+            keywordsList={activeKeywords}
+            isModal={true}
+            onClose={() => setReportModalOpen(false)}
+          />
+        )}
+      </div>
     </div>
   );
 }

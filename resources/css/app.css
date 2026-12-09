@@ -5,53 +5,54 @@
 @tailwind utilities;
 
 :root {
-  /* Calm Architectural Monochrome & Slate Palette */
+  /* Saleswizard Purple Accent + Clean Flat Dashboard Palette */
   --brand-primary: #440099;
   --brand-primary-rgb: 68, 0, 153;
-  --brand-primary-hover: #5a1bb8;
-  --brand-light: #f5f0ff;
-  --brand-light-border: #e4d9f7;
-  --brand-accent: #47ca9b;
+  --brand-primary-hover: #36007a;
+  --brand-light: #F4F1FD;
+  --brand-light-border: #DCD7FA;
+  --brand-accent: #12805C;
   --brand-accent-gradient: #440099;
 
-  /* Neutral Palette */
-  --bg-app: #f8f9fa;
-  --bg-card: #ffffff;
-  --bg-sidebar: #14002d;
+  /* Neutral Surfaces (Flat Border-Driven Hierarchy) */
+  --bg-app: #F6F6F9;
+  --bg-card: #FFFFFF;
+  --bg-sidebar: #FFFFFF;
 
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
-  --text-light: #f8fafc;
+  --text-primary: #1C1B22;
+  --text-secondary: #5E5C6E;
+  --text-muted: #6B6979;
+  --text-light: #FFFFFF;
 
-  --border-light: #f1f5f9;
-  --border-medium: #e2e8f0;
+  --border-light: #EEEDF3;
+  --border-medium: #E6E5EE;
+  --border-input: #DAD8E5;
 
-  /* Restrained Semantic Status Colors */
-  --status-positive-bg: #e8f8f2;
-  --status-positive-text: #1f7a5c;
-  --status-negative-bg: #fef2f2;
-  --status-negative-text: #b91c1c;
-  --status-warning-bg: #f8fafc;
-  --status-warning-text: #475569;
-  --status-neutral-bg: #f1f5f9;
-  --status-neutral-text: #64748b;
+  /* Semantic Status Colors */
+  --status-positive-bg: #EAF6F0;
+  --status-positive-text: #0B5E43;
+  --status-negative-bg: #FEF3F2;
+  --status-negative-text: #B42318;
+  --status-warning-bg: #FFF7E8;
+  --status-warning-text: #8A5A00;
+  --status-neutral-bg: #F6F6F9;
+  --status-neutral-text: #5E5C6E;
 
   /* Layout Dimensions */
-  --sidebar-width: 280px;
-  --header-height: 82px;
-  --border-radius-lg: 16px;
+  --sidebar-width: 256px;
+  --header-height: 70px;
+  --border-radius-lg: 12px;
   --border-radius-md: 10px;
-  --border-radius-sm: 6px;
+  --border-radius-sm: 10px;
 
-  /* Shadows & Effects */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.04), 0 2px 4px -1px rgba(0, 0, 0, 0.02);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.04), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
-  --shadow-premium: 0 10px 20px -5px rgba(15, 23, 42, 0.05), 0 4px 8px -4px rgba(15, 23, 42, 0.03);
+  /* Flat / Subtle Shadows */
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: 0 12px 28px rgba(28, 27, 34, 0.08);
+  --shadow-premium: none;
 
   --transition-fast: 0.15s ease;
-  --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Base Reset Styles */
@@ -62,7 +63,7 @@
 }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-primary);
@@ -78,8 +79,9 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: 'Outfit', sans-serif;
-  font-weight: 700;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
 }
 
@@ -99,8 +101,8 @@ select {
   font-family: inherit;
   font-size: inherit;
   outline: none;
-  border: 1px solid var(--border-medium);
-  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-input);
+  border-radius: 10px;
   padding: 10px 14px;
   background-color: var(--bg-card);
   color: var(--text-primary);
@@ -110,8 +112,8 @@ select {
 input:focus,
 textarea:focus,
 select:focus {
-  border-color: #64748b;
-  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.06);
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(68, 0, 153, 0.08);
 }
 
 /* App Layout */
@@ -164,7 +166,7 @@ select:focus {
 }
 
 .sidebar-nav::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(28, 27, 34, 0.12);
   border-radius: 4px;
 }
 
@@ -228,15 +230,14 @@ select:focus {
 /* Styling utilities */
 .card {
   background-color: var(--bg-card);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-medium);
   border-radius: var(--border-radius-lg);
-  padding: 24px;
-  box-shadow: var(--shadow-md);
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  padding: 22px;
+  box-shadow: none;
 }
 
 .card:hover {
-  box-shadow: var(--shadow-premium);
+  box-shadow: none;
 }
 
 .flex-between {

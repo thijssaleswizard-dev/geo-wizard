@@ -455,30 +455,31 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
 
   return (
     <div className="fade-in" style={{
-      padding: '40px 24px',
+      padding: '32px 36px 64px',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
-      minHeight: '100vh',
-      backgroundColor: '#f9fafb',
-      width: '100%'
+      minHeight: '100%',
+      backgroundColor: '#F6F6F9',
+      width: '100%',
+      boxSizing: 'border-box'
     }}>
-      <div style={{ width: '100%', maxWidth: '680px', display: 'flex', flexDirection: 'column', gap: '32px' }}>
+      <div style={{ width: '100%', maxWidth: '860px', display: 'flex', flexDirection: 'column', gap: '22px' }}>
 
         {/* Top Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
           <div>
             <h1 style={{
               fontSize: '28px',
-              fontWeight: 800,
-              color: '#111827',
-              fontFamily: "'Outfit', sans-serif",
-              letterSpacing: '-0.5px'
+              fontWeight: 600,
+              color: '#1C1B22',
+              letterSpacing: '-0.02em',
+              margin: 0
             }}>
-              Projects
+              Projecten
             </h1>
-            <p style={{ color: '#6b7280', fontSize: '13px', marginTop: '4px' }}>
-              View and manage your brands in Saleswizard.
+            <p style={{ color: '#5E5C6E', fontSize: '14px', marginTop: '5px' }}>
+              Beheer alle klantprojecten en domeinen in GEO Wizard.
             </p>
           </div>
 
@@ -488,67 +489,67 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                 type="button"
                 onClick={() => onNavigateTab('users')}
                 style={{
-                  backgroundColor: '#ffffff',
-                  color: '#334155',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '8px 14px',
+                  backgroundColor: '#FFFFFF',
+                  color: '#2B2A33',
+                  border: '1px solid #DAD8E5',
+                  borderRadius: '10px',
+                  padding: '9px 14px',
                   fontSize: '13px',
-                  fontWeight: 600,
+                  fontWeight: 500,
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px'
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f8fafc'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#ffffff'; }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F4F1FD'; e.currentTarget.style.borderColor = '#C9C2F5'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; e.currentTarget.style.borderColor = '#DAD8E5'; }}
               >
-                <Users size={15} style={{ color: '#64748b' }} />
+                <Users size={15} style={{ color: '#440099' }} />
                 Gebruikers
               </button>
             )}
             <button
               onClick={() => { fetchApiMonitorData(); setShowMonitorModal(true); }}
               style={{
-                backgroundColor: '#ffffff',
-                color: '#334155',
-                border: '1px solid #e2e8f0',
-                borderRadius: '8px',
-                padding: '8px 14px',
+                backgroundColor: '#FFFFFF',
+                color: '#2B2A33',
+                border: '1px solid #DAD8E5',
+                borderRadius: '10px',
+                padding: '9px 14px',
                 fontSize: '13px',
-                fontWeight: 600,
+                fontWeight: 500,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f8fafc'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#ffffff'; }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F4F1FD'; e.currentTarget.style.borderColor = '#C9C2F5'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; e.currentTarget.style.borderColor = '#DAD8E5'; }}
             >
-              <Activity size={15} style={{ color: '#64748b' }} />
-              API Status
+              <Activity size={15} style={{ color: '#440099' }} />
+              API-status
             </button>
 
             <button
               onClick={handleOpenCreateModal}
               style={{
                 backgroundColor: '#440099',
-                color: '#ffffff',
+                color: '#FFFFFF',
                 border: 'none',
-                borderRadius: '8px',
-                padding: '8px 16px',
-                fontSize: '13px',
-                fontWeight: 600,
+                borderRadius: '10px',
+                padding: '9px 16px',
+                fontSize: '13.5px',
+                fontWeight: 500,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
               }}
-              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#5a1bb8'}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#440099'}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#36007A'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#440099'; }}
             >
               <Plus size={15} />
-              Nieuw Project
+              Nieuw project
             </button>
           </div>
         </div>
@@ -557,12 +558,12 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
         {noticeBanner && (
           <div style={{
             padding: '12px 16px',
-            borderRadius: '10px',
-            backgroundColor: noticeBanner.type === 'warning' ? '#fffbeb' : '#f0fdf4',
-            border: noticeBanner.type === 'warning' ? '1px solid #fde68a' : '1px solid #86efac',
-            color: noticeBanner.type === 'warning' ? '#92400e' : '#15803d',
+            borderRadius: '12px',
+            backgroundColor: noticeBanner.type === 'warning' ? '#FFF7E8' : '#EAF6F0',
+            border: noticeBanner.type === 'warning' ? '1px solid #F1DDB3' : '1px solid #BFE3D0',
+            color: noticeBanner.type === 'warning' ? '#4A3300' : '#0B5E43',
             fontSize: '13px',
-            fontWeight: 700,
+            fontWeight: 500,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between'
@@ -580,38 +581,36 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
 
         {/* Search Box */}
         <div style={{ position: 'relative', width: '100%' }}>
-          <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
+          <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#8C8A99' }} />
           <input
             type="text"
-            placeholder="Zoek projecten op bedrijfsnaam of klantnaam..."
+            placeholder="Filter projecten op domein of klantnaam..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
               width: '100%',
-              padding: '12px 16px 12px 42px',
-              borderRadius: '24px',
-              border: '1px solid #e5e7eb',
-              fontSize: '14px',
-              backgroundColor: '#ffffff',
-              color: '#1f2937',
-              boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
+              padding: '10px 16px 10px 40px',
+              borderRadius: '10px',
+              border: '1px solid #DAD8E5',
+              fontSize: '13.5px',
+              backgroundColor: '#FFFFFF',
+              color: '#1C1B22',
               outline: 'none',
               transition: 'border-color 0.15s ease'
             }}
-            onFocus={(e) => e.currentTarget.style.borderColor = 'var(--brand-primary)'}
-            onBlur={(e) => e.currentTarget.style.borderColor = '#e5e7eb'}
+            onFocus={(e) => { e.currentTarget.style.borderColor = '#440099'; }}
+            onBlur={(e) => { e.currentTarget.style.borderColor = '#DAD8E5'; }}
           />
         </div>
 
         {/* Project Cards List */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {filteredClients.map((client) => {
             const domain = client.company.toLowerCase().includes('.')
               ? client.company.toLowerCase()
               : `${client.company.toLowerCase()}.nl`;
 
-            // Calm neutral fallback icon style
-            const logoColor = { bg: '#f1f5f9', text: '#475569' };
+            const logoColor = { bg: '#F4F1FD', text: '#440099' };
 
             return (
               <div
@@ -621,24 +620,21 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #e5e7eb',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E6E5EE',
                   borderRadius: '12px',
-                  padding: '16px 20px',
+                  padding: '15px 20px',
                   cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
+                  transition: 'border-color 0.15s ease, background-color 0.15s ease'
                 }}
                 className="project-card"
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = 'var(--brand-primary)';
-                  e.currentTarget.style.transform = 'translateY(-1px)';
-                  e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0,0,0,0.05)';
+                  e.currentTarget.style.borderColor = '#C9C2F5';
+                  e.currentTarget.style.backgroundColor = '#FAFAFC';
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = '#e5e7eb';
-                  e.currentTarget.style.transform = 'none';
-                  e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.02)';
+                  e.currentTarget.style.borderColor = '#E6E5EE';
+                  e.currentTarget.style.backgroundColor = '#FFFFFF';
                 }}
               >
                 {/* Left Side: Logo & Info */}
@@ -648,14 +644,14 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                     fallbackLabel={client.company}
                     fallbackBg={logoColor.bg}
                     fallbackColor={logoColor.text}
-                    size={40}
+                    size={38}
                   />
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    <span style={{ fontSize: '15px', fontWeight: 700, color: '#111827' }}>
+                    <span style={{ fontSize: '14.5px', fontWeight: 600, color: '#1C1B22' }}>
                       {client.company}
                     </span>
-                    <span style={{ fontSize: '12px', color: '#6b7280' }}>
-                      {domain}
+                    <span style={{ fontSize: '12.5px', color: '#5E5C6E' }}>
+                      {client.name ? `${client.name} · ${domain}` : domain}
                     </span>
                   </div>
                 </div>
@@ -667,30 +663,29 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                     alignItems: 'center',
                     gap: '8px',
                     padding: '6px 14px',
-                    backgroundColor: '#f0fdf4',
-                    border: '1px solid #bbf7d0',
-                    borderRadius: '20px',
-                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
+                    backgroundColor: '#F4F1FD',
+                    border: '1px solid #DCD7FA',
+                    borderRadius: '999px'
                   }}>
-                    <Loader2 size={13} className="spin" style={{ color: '#16a34a' }} />
-                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#15803d' }}>
-                      AI Prompts opzetten...
+                    <Loader2 size={13} className="spin" style={{ color: '#440099' }} />
+                    <span style={{ fontSize: '12px', fontWeight: 500, color: '#440099' }}>
+                      Prompts opzetten…
                     </span>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <span style={{
-                      fontSize: '11px',
-                      fontWeight: 700,
+                      fontSize: '11.5px',
+                      fontWeight: 500,
                       padding: '3px 10px',
-                      borderRadius: '12px',
-                      backgroundColor: '#f3f4f6',
-                      color: '#4b5563',
-                      border: '1px solid #e5e7eb'
+                      borderRadius: '999px',
+                      backgroundColor: '#F6F6F9',
+                      color: '#5E5C6E',
+                      border: '1px solid #E6E5EE'
                     }}>
                       {client.subscription === 'AI Lite' ? 'AI Starter' : (client.subscription || 'AI Pro')}
                     </span>
-                    <span style={{ fontSize: '13px', fontWeight: 600, color: '#374151' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 500, color: '#2B2A33', fontVariantNumeric: 'tabular-nums' }}>
                       {(() => {
                         const pCount = client.promptsCount ?? client.prompts_count ?? 0;
                         return `${pCount} ${pCount === 1 ? 'prompt' : 'prompts'}`;
@@ -701,42 +696,40 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                       onClick={(e) => { e.stopPropagation(); handleEditClientClick(client); }}
                       title="Bewerk project"
                       style={{
-                        padding: '8px',
-                        borderRadius: '6px',
+                        padding: '7px',
+                        borderRadius: '8px',
                         border: 'none',
                         backgroundColor: 'transparent',
-                        color: '#9ca3af',
+                        color: '#6B6979',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        transition: 'all 0.15s ease'
+                        justifyContent: 'center'
                       }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--brand-primary)'; e.currentTarget.style.backgroundColor = 'var(--brand-light)'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = '#9ca3af'; e.currentTarget.style.backgroundColor = 'transparent'; }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = '#440099'; e.currentTarget.style.backgroundColor = '#F4F1FD'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = '#6B6979'; e.currentTarget.style.backgroundColor = 'transparent'; }}
                     >
-                      <Edit2 size={16} />
+                      <Edit2 size={15} />
                     </button>
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); setProjectToDelete(client.company); }}
                       title="Verwijder project"
                       style={{
-                        padding: '8px',
-                        borderRadius: '6px',
+                        padding: '7px',
+                        borderRadius: '8px',
                         border: 'none',
                         backgroundColor: 'transparent',
-                        color: '#9ca3af',
+                        color: '#8C8A99',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        transition: 'all 0.15s ease'
+                        justifyContent: 'center'
                       }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = '#ef4444'; e.currentTarget.style.backgroundColor = '#fee2e2'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = '#9ca3af'; e.currentTarget.style.backgroundColor = 'transparent'; }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = '#B42318'; e.currentTarget.style.backgroundColor = '#FEF2F2'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = '#8C8A99'; e.currentTarget.style.backgroundColor = 'transparent'; }}
                     >
-                      <Trash2 size={16} />
+                      <Trash2 size={15} />
                     </button>
                   </div>
                 )}

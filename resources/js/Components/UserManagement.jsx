@@ -245,17 +245,17 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
   });
 
   return (
-    <div className="fade-in" style={{ padding: '32px 40px', display: 'flex', flexDirection: 'column', gap: '24px', backgroundColor: '#f9fafb', minHeight: '100%' }}>
-      <div style={{ maxWidth: '1040px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="fade-in" style={{ padding: '32px 36px 64px', display: 'flex', flexDirection: 'column', gap: '22px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
+      <div style={{ maxWidth: '1120px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '22px' }}>
 
         {/* Top Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
           <div>
-            <h2 style={{ fontSize: '26px', fontWeight: 800, color: '#111827', fontFamily: "'Outfit', sans-serif", margin: 0 }}>
-              Gebruikers & Toegang
+            <h2 style={{ fontSize: '28px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em', margin: 0 }}>
+              Gebruikers en toegang
             </h2>
-            <p style={{ color: '#6b7280', fontSize: '13px', margin: '4px 0 0 0' }}>
-              Voeg Saleswizard medewerkers toe (volledig beheer) of maak klantaccounts aan die uitsluitend hun eigen project zien.
+            <p style={{ color: '#5E5C6E', fontSize: '14px', margin: '5px 0 0 0' }}>
+              Voeg medewerkers toe voor volledig beheer of maak klantaccounts aan die uitsluitend hun eigen project zien.
             </p>
           </div>
 
@@ -264,20 +264,22 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
               type="button"
               onClick={() => openCreateModal('klant')}
               style={{
-                backgroundColor: '#ffffff',
-                color: '#334155',
-                border: '1px solid #e2e8f0',
-                borderRadius: '8px',
-                padding: '8px 15px',
+                backgroundColor: '#FFFFFF',
+                color: '#2B2A33',
+                border: '1px solid #DAD8E5',
+                borderRadius: '10px',
+                padding: '9px 15px',
                 fontSize: '13px',
-                fontWeight: 600,
+                fontWeight: 500,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
               }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F4F1FD'; e.currentTarget.style.borderColor = '#C9C2F5'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; e.currentTarget.style.borderColor = '#DAD8E5'; }}
             >
-              <Building2 size={15} style={{ color: '#64748b' }} />
+              <Building2 size={15} style={{ color: '#440099' }} />
               Klant toevoegen
             </button>
             <button
@@ -285,17 +287,19 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
               onClick={() => openCreateModal('medewerker')}
               style={{
                 backgroundColor: '#440099',
-                color: '#ffffff',
+                color: '#FFFFFF',
                 border: 'none',
-                borderRadius: '8px',
-                padding: '8px 15px',
-                fontSize: '13px',
-                fontWeight: 600,
+                borderRadius: '10px',
+                padding: '9px 16px',
+                fontSize: '13.5px',
+                fontWeight: 500,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px'
               }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#36007A'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#440099'; }}
             >
               <UserPlus size={15} />
               Medewerker toevoegen
@@ -306,91 +310,96 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
         {bannerMsg && (
           <div style={{
             padding: '12px 18px',
-            borderRadius: '10px',
-            backgroundColor: bannerType === 'warning' ? '#fffbeb' : '#f0fdf4',
-            border: bannerType === 'warning' ? '1px solid #fde68a' : '1px solid #86efac',
-            color: bannerType === 'warning' ? '#92400e' : '#15803d',
+            borderRadius: '12px',
+            backgroundColor: bannerType === 'warning' ? '#FFF7E8' : '#EAF6F0',
+            border: bannerType === 'warning' ? '1px solid #F1DDB3' : '1px solid #BFE3D0',
+            color: bannerType === 'warning' ? '#4A3300' : '#0B5E43',
             fontSize: '13px',
-            fontWeight: 700,
+            fontWeight: 500,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between'
           }}>
             <span>{bannerType === 'warning' ? '⚠ ' : '✓ '}{bannerMsg}</span>
-            <button type="button" onClick={() => setBannerMsg(null)} style={{ background: 'none', border: 'none', color: bannerType === 'warning' ? '#92400e' : '#15803d', cursor: 'pointer' }}>
+            <button type="button" onClick={() => setBannerMsg(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
               <X size={15} />
             </button>
           </div>
         )}
 
         {/* KPI Summary Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-          <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '16px 20px' }}>
-            <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>Totaal accounts</div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: '#0f172a', fontFamily: "'Outfit', sans-serif", marginTop: '4px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+          <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E6E5EE', borderRadius: '12px', padding: '18px 20px' }}>
+            <div style={{ fontSize: '13px', color: '#5E5C6E' }}>Totaal accounts</div>
+            <div style={{ fontSize: '30px', fontWeight: 600, color: '#1C1B22', marginTop: '6px', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
               {users.length}
             </div>
-            <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>Actieve logins in GEO Wizard</div>
+            <div style={{ fontSize: '12.5px', color: '#6B6979', marginTop: '6px' }}>Actieve logins in GEO Wizard</div>
           </div>
 
-          <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '16px 20px' }}>
-            <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>Medewerkers &amp; beheerders</div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: '#0f172a', fontFamily: "'Outfit', sans-serif", marginTop: '4px' }}>
+          <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E6E5EE', borderRadius: '12px', padding: '18px 20px' }}>
+            <div style={{ fontSize: '13px', color: '#5E5C6E' }}>Medewerkers en beheerders</div>
+            <div style={{ fontSize: '30px', fontWeight: 600, color: '#1C1B22', marginTop: '6px', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
               {staffCount}
             </div>
-            <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>Toegang tot alle projecten &amp; instellingen</div>
+            <div style={{ fontSize: '12.5px', color: '#6B6979', marginTop: '6px' }}>Toegang tot alle projecten en instellingen</div>
           </div>
 
-          <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '16px 20px' }}>
-            <div style={{ fontSize: '12px', fontWeight: 500, color: '#64748b' }}>Klantaccounts</div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: '#0f172a', fontFamily: "'Outfit', sans-serif", marginTop: '4px' }}>
+          <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E6E5EE', borderRadius: '12px', padding: '18px 20px' }}>
+            <div style={{ fontSize: '13px', color: '#5E5C6E' }}>Klantaccounts</div>
+            <div style={{ fontSize: '30px', fontWeight: 600, color: '#1C1B22', marginTop: '6px', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
               {clientCount}
             </div>
-            <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>Afgeschermd tot alleen eigen project(en)</div>
+            <div style={{ fontSize: '12.5px', color: '#6B6979', marginTop: '6px' }}>Afgeschermd tot alleen eigen project(en)</div>
           </div>
         </div>
 
         {/* Filters & Search */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: '4px', backgroundColor: '#ffffff', padding: '3px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', gap: '6px' }}>
             {[
-              { id: 'all', label: `Alle (${users.length})` },
-              { id: 'staff', label: `Medewerkers (${staffCount})` },
-              { id: 'klant', label: `Klanten (${clientCount})` }
-            ].map(tab => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setRoleFilter(tab.id)}
-                style={{
-                  padding: '6px 13px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: roleFilter === tab.id ? 600 : 500,
-                  backgroundColor: roleFilter === tab.id ? '#0f172a' : 'transparent',
-                  color: roleFilter === tab.id ? '#ffffff' : '#475569',
-                  border: 'none',
-                  cursor: 'pointer'
-                }}
-              >
-                {tab.label}
-              </button>
-            ))}
+              { id: 'all', label: `Alle · ${users.length}` },
+              { id: 'staff', label: `Medewerkers · ${staffCount}` },
+              { id: 'klant', label: `Klanten · ${clientCount}` }
+            ].map(tab => {
+              const active = roleFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setRoleFilter(tab.id)}
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: '10px',
+                    fontSize: '13px',
+                    fontWeight: 500,
+                    backgroundColor: active ? '#440099' : '#FFFFFF',
+                    color: active ? '#FFFFFF' : '#2B2A33',
+                    border: active ? '1px solid #440099' : '1px solid #DAD8E5',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '360px' }}>
-            <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
+          <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '320px' }}>
+            <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#8C8A99' }} />
             <input
               type="text"
-              placeholder="Zoek op naam, e-mail of project..."
+              placeholder="Filter op naam, e-mail of project"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{
                 width: '100%',
-                padding: '9px 14px 9px 36px',
-                borderRadius: '20px',
-                border: '1px solid #e5e7eb',
-                backgroundColor: '#ffffff',
+                height: '38px',
+                padding: '0 14px 0 36px',
+                borderRadius: '10px',
+                border: '1px solid #DAD8E5',
+                backgroundColor: '#FFFFFF',
+                color: '#1C1B22',
                 fontSize: '13px',
                 outline: 'none'
               }}
@@ -399,66 +408,66 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
         </div>
 
         {/* Users Table */}
-        <div style={{ backgroundColor: '#ffffff', border: '1px solid #e5e7eb', borderRadius: '12px', overflow: 'hidden' }}>
+        <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E6E5EE', borderRadius: '12px', overflow: 'hidden' }}>
           {loading ? (
-            <div style={{ padding: '48px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', color: '#6b7280', fontSize: '13px' }}>
-              <Loader2 size={18} className="spin" /> Gebruikers laden...
+            <div style={{ padding: '48px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', color: '#5E5C6E', fontSize: '13px' }}>
+              <Loader2 size={18} className="spin" style={{ color: '#440099' }} /> Gebruikers laden...
             </div>
           ) : filteredUsers.length === 0 ? (
-            <div style={{ padding: '48px', textAlign: 'center', color: '#6b7280', fontSize: '13px' }}>
-              Geen gebruikers gevonden voor deze weergave.
+            <div style={{ padding: '48px', textAlign: 'center', color: '#5E5C6E', fontSize: '13.5px' }}>
+              Geen gebruikers gevonden voor deze selectie.
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
-                  <tr style={{ backgroundColor: '#f9fafb', borderBottom: '1px solid #e5e7eb', textAlign: 'left', color: '#6b7280', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                    <th style={{ padding: '12px 18px', fontWeight: 700 }}>Gebruiker</th>
-                    <th style={{ padding: '12px 18px', fontWeight: 700 }}>Rol</th>
-                    <th style={{ padding: '12px 18px', fontWeight: 700 }}>Projecttoegang</th>
-                    <th style={{ padding: '12px 18px', fontWeight: 700, textAlign: 'right' }}>Acties</th>
+                  <tr style={{ backgroundColor: '#FAFAFC', borderBottom: '1px solid #E6E5EE', textAlign: 'left', color: '#5E5C6E', fontSize: '12px' }}>
+                    <th style={{ padding: '12px 18px', fontWeight: 500 }}>Gebruiker</th>
+                    <th style={{ padding: '12px 18px', fontWeight: 500 }}>Rol</th>
+                    <th style={{ padding: '12px 18px', fontWeight: 500 }}>Projecttoegang</th>
+                    <th style={{ padding: '12px 18px', fontWeight: 500, textAlign: 'right' }}>Acties</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredUsers.map(u => {
+                  {filteredUsers.map((u, uIdx) => {
                     const isSelf = u.id === currentUser?.id;
                     const isUserStaff = u.role === 'medewerker' || u.role === 'admin';
 
                     return (
-                      <tr key={u.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <tr key={u.id} style={{ borderBottom: uIdx < filteredUsers.length - 1 ? '1px solid #EEEDF3' : 'none' }}>
                         <td style={{ padding: '14px 18px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <div style={{
                               width: '34px',
                               height: '34px',
                               borderRadius: '50%',
-                              backgroundColor: isUserStaff ? '#1e293b' : '#f1f5f9',
-                              color: isUserStaff ? '#ffffff' : '#334155',
-                              border: isUserStaff ? 'none' : '1px solid #e2e8f0',
+                              backgroundColor: isUserStaff ? '#1C1B22' : '#F4F1FD',
+                              color: isUserStaff ? '#FFFFFF' : '#440099',
+                              border: isUserStaff ? 'none' : '1px solid #DCD7FA',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              fontWeight: 700,
+                              fontWeight: 600,
                               fontSize: '13px',
                               flexShrink: 0
                             }}>
                               {(u.name || u.email || 'U')[0].toUpperCase()}
                             </div>
                             <div>
-                              <div style={{ fontWeight: 600, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                              <div style={{ fontWeight: 500, color: '#1C1B22', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                 {u.name}
                                 {isSelf && (
-                                  <span style={{ fontSize: '10px', padding: '1px 7px', borderRadius: '6px', backgroundColor: '#f1f5f9', color: '#475569', fontWeight: 600 }}>
+                                  <span style={{ fontSize: '11px', padding: '1px 8px', borderRadius: '999px', backgroundColor: '#F6F6F9', border: '1px solid #E6E5EE', color: '#5E5C6E', fontWeight: 500 }}>
                                     Jij
                                   </span>
                                 )}
                                 {u.invitation_pending && (
-                                  <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '6px', backgroundColor: '#f5f0ff', border: '1px solid #e4d9f7', color: '#440099', fontWeight: 700 }}>
+                                  <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#F4F1FD', border: '1px solid #DCD7FA', color: '#440099', fontWeight: 500 }}>
                                     Uitnodiging verstuurd
                                   </span>
                                 )}
                               </div>
-                              <div style={{ fontSize: '12px', color: '#64748b' }}>{u.email}</div>
+                              <div style={{ fontSize: '12px', color: '#6B6979' }}>{u.email}</div>
                             </div>
                           </div>
                         </td>
@@ -466,56 +475,56 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
                         <td style={{ padding: '14px 18px' }}>
                           {u.role === 'admin' ? (
                             <span style={{
-                              fontSize: '11.5px',
-                              fontWeight: 600,
-                              padding: '3px 9px',
-                              borderRadius: '6px',
-                              backgroundColor: '#f1f5f9',
-                              color: '#0f172a',
-                              border: '1px solid #cbd5e1',
+                              fontSize: '12px',
+                              fontWeight: 500,
+                              padding: '3px 10px',
+                              borderRadius: '999px',
+                              backgroundColor: '#F4F1FD',
+                              color: '#440099',
+                              border: '1px solid #DCD7FA',
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '4px'
+                              gap: '5px'
                             }}>
-                              <Shield size={12} style={{ color: '#475569' }} /> Beheerder
+                              <Shield size={12} style={{ color: '#440099' }} /> Beheerder
                             </span>
                           ) : u.role === 'medewerker' ? (
                             <span style={{
-                              fontSize: '11.5px',
-                              fontWeight: 600,
-                              padding: '3px 9px',
-                              borderRadius: '6px',
-                              backgroundColor: '#f8fafc',
-                              color: '#334155',
-                              border: '1px solid #e2e8f0',
+                              fontSize: '12px',
+                              fontWeight: 500,
+                              padding: '3px 10px',
+                              borderRadius: '999px',
+                              backgroundColor: '#FAFAFC',
+                              color: '#2B2A33',
+                              border: '1px solid #E6E5EE',
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '4px'
+                              gap: '5px'
                             }}>
-                              <Users size={12} style={{ color: '#64748b' }} /> Medewerker
+                              <Users size={12} style={{ color: '#440099' }} /> Medewerker
                             </span>
                           ) : (
                             <span style={{
-                              fontSize: '11.5px',
+                              fontSize: '12px',
                               fontWeight: 500,
-                              padding: '3px 9px',
-                              borderRadius: '6px',
-                              backgroundColor: '#ffffff',
-                              color: '#475569',
-                              border: '1px solid #e2e8f0',
+                              padding: '3px 10px',
+                              borderRadius: '999px',
+                              backgroundColor: '#FFFFFF',
+                              color: '#5E5C6E',
+                              border: '1px solid #E6E5EE',
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '4px'
+                              gap: '5px'
                             }}>
-                              <LockKeyhole size={12} style={{ color: '#64748b' }} /> Klant
+                              <LockKeyhole size={12} style={{ color: '#6B6979' }} /> Klant
                             </span>
                           )}
                         </td>
 
                         <td style={{ padding: '14px 18px' }}>
                           {isUserStaff ? (
-                            <span style={{ fontSize: '12px', color: '#475569', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                              <Globe size={14} style={{ color: '#64748b' }} /> Alle projecten
+                            <span style={{ fontSize: '12.5px', color: '#5E5C6E', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                              <Globe size={14} style={{ color: '#440099' }} /> Alle projecten
                             </span>
                           ) : (u.projects && u.projects.length > 0) ? (
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -526,26 +535,27 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
                                   onClick={() => onSelectClient && onSelectClient(p.company)}
                                   title={`Open project ${p.company}`}
                                   style={{
-                                    fontSize: '11.5px',
-                                    fontWeight: 700,
-                                    padding: '3px 10px',
-                                    borderRadius: '12px',
-                                    backgroundColor: '#f8fafc',
-                                    color: '#1e293b',
-                                    border: '1px solid #cbd5e1',
+                                    fontSize: '12px',
+                                    fontWeight: 500,
+                                    padding: '4px 11px',
+                                    borderRadius: '999px',
+                                    backgroundColor: '#EAF6F0',
+                                    color: '#0B5E43',
+                                    border: 'none',
                                     cursor: onSelectClient ? 'pointer' : 'default',
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '5px'
                                   }}
                                 >
-                                  <Lock size={12} style={{ color: '#64748b' }} /> {p.company}
-                                  {onSelectClient && <ExternalLink size={11} style={{ color: '#64748b' }} />}
+                                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#12805C' }} />
+                                  {p.company}
+                                  {onSelectClient && <ExternalLink size={11} />}
                                 </button>
                               ))}
                             </div>
                           ) : (
-                            <span style={{ fontSize: '12px', color: '#dc2626', fontWeight: 600 }}>
+                            <span style={{ fontSize: '12.5px', color: '#B42318', fontWeight: 500 }}>
                               Geen project gekoppeld
                             </span>
                           )}
@@ -559,17 +569,17 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
                               disabled={invitingUserId === u.id}
                               title="Stuur uitnodigingsmail zodat gebruiker zelf wachtwoord kan instellen"
                               style={{
-                                padding: '6px 10px',
-                                borderRadius: '6px',
-                                border: '1px solid #e5e7eb',
-                                backgroundColor: '#ffffff',
+                                padding: '6px 11px',
+                                borderRadius: '10px',
+                                border: '1px solid #DAD8E5',
+                                backgroundColor: '#FFFFFF',
                                 color: '#440099',
                                 fontSize: '12px',
-                                fontWeight: 600,
+                                fontWeight: 500,
                                 cursor: invitingUserId === u.id ? 'wait' : 'pointer',
                                 display: 'inline-flex',
                                 alignItems: 'center',
-                                gap: '4px'
+                                gap: '5px'
                               }}
                             >
                               {invitingUserId === u.id ? <Loader2 size={12} className="spin" /> : <Send size={12} />}
@@ -580,20 +590,20 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
                               onClick={() => openEditModal(u)}
                               title="Gebruiker of projecttoegang bewerken"
                               style={{
-                                padding: '6px 10px',
-                                borderRadius: '6px',
-                                border: '1px solid #e5e7eb',
-                                backgroundColor: '#ffffff',
-                                color: '#374151',
+                                padding: '6px 11px',
+                                borderRadius: '10px',
+                                border: '1px solid #DAD8E5',
+                                backgroundColor: '#FFFFFF',
+                                color: '#2B2A33',
                                 fontSize: '12px',
-                                fontWeight: 600,
+                                fontWeight: 500,
                                 cursor: 'pointer',
                                 display: 'inline-flex',
                                 alignItems: 'center',
-                                gap: '4px'
+                                gap: '5px'
                               }}
                             >
-                              <Edit2 size={12} /> Bewerken
+                              <Edit2 size={12} style={{ color: '#440099' }} /> Bewerken
                             </button>
                             {!isSelf && (
                               <button
@@ -601,17 +611,17 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
                                 onClick={() => handleDeleteUser(u)}
                                 title="Gebruiker verwijderen"
                                 style={{
-                                  padding: '6px 8px',
-                                  borderRadius: '6px',
-                                  border: '1px solid #e5e7eb',
-                                  backgroundColor: '#ffffff',
-                                  color: '#64748b',
+                                  padding: '6px 9px',
+                                  borderRadius: '10px',
+                                  border: '1px solid #DAD8E5',
+                                  backgroundColor: '#FFFFFF',
+                                  color: '#6B6979',
                                   cursor: 'pointer',
                                   display: 'inline-flex',
                                   alignItems: 'center'
                                 }}
-                                onMouseEnter={(e) => { e.currentTarget.style.color = '#dc2626'; e.currentTarget.style.borderColor = '#fecaca'; }}
-                                onMouseLeave={(e) => { e.currentTarget.style.color = '#64748b'; e.currentTarget.style.borderColor = '#e5e7eb'; }}
+                                onMouseEnter={(e) => { e.currentTarget.style.color = '#B42318'; e.currentTarget.style.borderColor = '#FECACA'; e.currentTarget.style.backgroundColor = '#FEF2F2'; }}
+                                onMouseLeave={(e) => { e.currentTarget.style.color = '#6B6979'; e.currentTarget.style.borderColor = '#DAD8E5'; e.currentTarget.style.backgroundColor = '#FFFFFF'; }}
                               >
                                 <Trash2 size={13} />
                               </button>

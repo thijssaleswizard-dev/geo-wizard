@@ -121,13 +121,14 @@ export default function AccountManagement({ currentUser, activeClient, onUpdateS
   };
 
   return (
-    <div className="fade-in" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="fade-in" style={{ padding: '32px 36px 64px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
+      <div style={{ maxWidth: '1120px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
       
       {/* Top Header */}
       <div>
-        <h2 style={{ fontSize: '22px', fontWeight: 800, fontFamily: "'Outfit', sans-serif" }}>Account & Abonnement</h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '13px', marginTop: '2px' }}>
-          Beheer uw bedrijfsinformatie, wijzig uw GEO abonnement en voeg extra prompts trackingcapaciteit toe.
+        <h2 style={{ fontSize: '28px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em', margin: 0 }}>Account en pakket</h2>
+        <p style={{ color: '#5E5C6E', fontSize: '14px', marginTop: '5px' }}>
+          Overzicht van jouw bedrijfsgegevens, actief GEO-pakket en promptcapaciteit.
         </p>
       </div>
 
@@ -404,6 +405,7 @@ export default function AccountManagement({ currentUser, activeClient, onUpdateS
         )}
       </div>
 
+      </div>
     </div>
   );
 }

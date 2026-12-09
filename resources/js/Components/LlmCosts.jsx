@@ -160,32 +160,32 @@ export default function LlmCosts({ currentUser }) {
   });
 
   return (
-    <div className="fade-in" style={{ padding: '32px 40px', display: 'flex', flexDirection: 'column', gap: '24px', backgroundColor: '#ffffff', minHeight: '100%' }}>
+    <div className="fade-in" style={{ padding: '32px 36px 64px', display: 'flex', flexDirection: 'column', gap: '24px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
 
       {/* Top Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <h2 style={{ fontSize: '24px', fontWeight: 800, fontFamily: "'Outfit', sans-serif", color: '#0f172a', margin: 0 }}>
-              DataForSEO Kosten & Verbruik
+            <h2 style={{ fontSize: '28px', fontWeight: 600, letterSpacing: '-0.02em', color: '#1C1B22', margin: 0 }}>
+              DataForSEO-kosten en verbruik
             </h2>
             <span style={{
-              fontSize: '11px',
-              fontWeight: 600,
-              padding: '3px 9px',
-              borderRadius: '6px',
-              backgroundColor: '#f1f5f9',
-              color: '#475569',
-              border: '1px solid #e2e8f0',
+              fontSize: '12px',
+              fontWeight: 500,
+              padding: '3px 10px',
+              borderRadius: '999px',
+              backgroundColor: '#F4F1FD',
+              color: '#440099',
+              border: '1px solid #DCD7FA',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px'
+              gap: '5px'
             }}>
               <ShieldCheck size={13} /> Intern overzicht
             </span>
           </div>
-          <p style={{ color: '#475569', fontSize: '13px', margin: '4px 0 0 0' }}>
-            Overzicht van het actuele DataForSEO tegoed en exacte kosten per AI-kanaal (ChatGPT, Gemini, AI Mode, AI Overviews, Perplexity, Claude & Google.nl SERP) en per klantproject.
+          <p style={{ color: '#5E5C6E', fontSize: '14px', margin: '5px 0 0 0' }}>
+            Overzicht van het actuele DataForSEO-tegoed en kosten per AI-kanaal en klantproject.
           </p>
         </div>
 
@@ -193,56 +193,55 @@ export default function LlmCosts({ currentUser }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <div style={{
             display: 'flex',
-            backgroundColor: '#f8fafc',
-            padding: '2px',
-            borderRadius: '8px',
-            border: '1px solid #e2e8f0'
+            gap: '5px'
           }}>
             {[
               { id: 'all', label: 'Alles' },
               { id: 'month', label: 'Deze maand' },
               { id: '30d', label: '30 dagen' },
               { id: '7d', label: '7 dagen' }
-            ].map(item => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setPeriod(item.id)}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: period === item.id ? 600 : 500,
-                  backgroundColor: period === item.id ? '#ffffff' : 'transparent',
-                  color: period === item.id ? '#0f172a' : '#64748b',
-                  border: 'none',
-                  cursor: 'pointer',
-                  boxShadow: period === item.id ? '0 1px 2px rgba(0,0,0,0.05)' : 'none'
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
+            ].map(item => {
+              const active = period === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setPeriod(item.id)}
+                  style={{
+                    padding: '8px 13px',
+                    borderRadius: '10px',
+                    fontSize: '12.5px',
+                    fontWeight: 500,
+                    backgroundColor: active ? '#440099' : '#FFFFFF',
+                    color: active ? '#FFFFFF' : '#2B2A33',
+                    border: active ? '1px solid #440099' : '1px solid #DAD8E5',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
             onClick={() => setShowInvoiceModal(true)}
             style={{
-              padding: '7px 13px',
-              borderRadius: '8px',
-              backgroundColor: '#ffffff',
-              border: '1px solid #e2e8f0',
-              color: '#334155',
-              fontSize: '12px',
-              fontWeight: 600,
+              padding: '8px 14px',
+              borderRadius: '10px',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #DAD8E5',
+              color: '#2B2A33',
+              fontSize: '12.5px',
+              fontWeight: 500,
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
               cursor: 'pointer'
             }}
           >
-            <Plus size={14} />
+            <Plus size={14} style={{ color: '#440099' }} />
             Opwaardering noteren
           </button>
 
@@ -251,20 +250,20 @@ export default function LlmCosts({ currentUser }) {
             onClick={handleExportCsv}
             disabled={recentLogs.length === 0}
             style={{
-              padding: '7px 13px',
-              borderRadius: '8px',
-              backgroundColor: '#ffffff',
-              border: '1px solid #e2e8f0',
-              color: '#334155',
-              fontSize: '12px',
-              fontWeight: 600,
+              padding: '8px 14px',
+              borderRadius: '10px',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #DAD8E5',
+              color: '#2B2A33',
+              fontSize: '12.5px',
+              fontWeight: 500,
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
               cursor: recentLogs.length === 0 ? 'not-allowed' : 'pointer'
             }}
           >
-            <Download size={14} />
+            <Download size={14} style={{ color: '#440099' }} />
             CSV
           </button>
 
@@ -273,13 +272,13 @@ export default function LlmCosts({ currentUser }) {
             onClick={() => fetchCostData(period, true)}
             disabled={loading}
             style={{
-              padding: '7px 14px',
-              borderRadius: '8px',
+              padding: '8px 15px',
+              borderRadius: '10px',
               backgroundColor: '#440099',
               border: 'none',
-              color: '#ffffff',
-              fontSize: '12px',
-              fontWeight: 600,
+              color: '#FFFFFF',
+              fontSize: '12.5px',
+              fontWeight: 500,
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
