@@ -5,7 +5,6 @@ import Overview from '@/Components/Overview';
 import Citations from '@/Components/Citations';
 import Recommendations from '@/Components/Recommendations';
 import AgentsAnalytics from '@/Components/AgentsAnalytics';
-import PromptResearch from '@/Components/PromptResearch';
 import AuditTools from '@/Components/AuditTools';
 import Login from '@/Components/Login';
 import AccountManagement from '@/Components/AccountManagement';
@@ -90,7 +89,8 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
 
   const [activeTab, setActiveTab] = useState(() => {
     const savedTab = localStorage.getItem('geo_wizard_active_tab');
-    return savedTab || 'overview';
+    if (!savedTab || savedTab === 'prompt_research') return 'overview';
+    return savedTab;
   });
 
   const [showNotifications, setShowNotifications] = useState(false);
@@ -336,7 +336,6 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
       case 'citations': return 'Citations';
       case 'recommendations': return 'GEO Recommendations';
       case 'agents': return 'Agents Analytics';
-      case 'prompt_research': return 'AI Prompt Research';
       case 'audit_tools': return 'GEO Audit Tools';
       case 'llm_costs': return 'DataForSEO Kosten & Verbruik';
       case 'users': return 'Gebruikers & Toegang';
@@ -408,8 +407,6 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
         return <Recommendations key={activeWorkspace} activeWorkspace={activeWorkspace} />;
       case 'agents':
         return <AgentsAnalytics key={activeWorkspace} activeWorkspace={activeWorkspace} enabledEngines={enabledEngines} />;
-      case 'prompt_research':
-        return <PromptResearch key={activeWorkspace} activeWorkspace={activeWorkspace} enabledEngines={enabledEngines} />;
       case 'audit_tools':
         return <AuditTools key={activeWorkspace} activeWorkspace={activeWorkspace} />;
       case 'llm_costs':

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   ChevronDown, ChevronUp, LayoutDashboard, Award,
-  Compass, HelpCircle, Settings, Users, ExternalLink, Coins, FileText, NewReleases, Globe, Link2
+  HelpCircle, Settings, Users, ExternalLink, Coins, FileText, NewReleases, Globe, Link2
 } from 'lucide-react';
 
 const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size = 20, style = {} }) => {
@@ -69,7 +69,6 @@ export default function Sidebar({
 
   const generalItems = isStaff
     ? [
-      { id: 'prompt_research', label: 'AI Prompt Research', icon: Compass },
       { id: 'llm_costs', label: 'DataForSEO kosten', icon: Coins },
       { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.9' }
     ]
