@@ -717,268 +717,446 @@ export default function PromptReport({
     );
   };
 
-  const mainContainerStyle = isModal ? {
-    position: 'fixed',
-    inset: 0,
-    backgroundColor: 'rgba(17, 24, 39, 0.72)',
-    zIndex: 2000,
-    display: 'flex',
-    flexDirection: 'column',
-    overflow: 'hidden'
-  } : {
-    display: 'flex',
-    flexDirection: 'column',
-    minHeight: '100%',
-    backgroundColor: '#f3f4f6'
+  const reportSectionOptions = [
+    { key: 'kpis', label: 'Kerncijfers' },
+    { key: 'highlights', label: 'Wat vraagt aandacht?' },
+    { key: 'timeline', label: 'Zichtbaarheid over tijd' },
+    { key: 'prompts', label: 'Prompts en voortgang' },
+    { key: 'engines', label: 'AI-zoekmachines' },
+    { key: 'competitors', label: 'Concurrentie en Share of Voice' }
+  ];
+  const selectedSectionCount = reportSectionOptions.filter(opt => !!sections[opt.key]).length;
+  const allSectionsSelected = selectedSectionCount === reportSectionOptions.length;
+
+  const toggleAllSections = () => {
+    const nextVal = !allSectionsSelected;
+    setSections({
+      kpis: nextVal,
+      highlights: nextVal,
+      timeline: nextVal,
+      prompts: nextVal,
+      engines: nextVal,
+      competitors: nextVal
+    });
   };
 
-  return (
-    <div style={mainContainerStyle}>
-      {/* Sticky Toolbar */}
+  const renderSettingsCard = () => (
+    <div style={{
+      backgroundColor: '#FFFFFF',
+      border: '1px solid #E6E5EE',
+      borderRadius: '12px',
+      padding: '20px 24px',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '18px',
+      width: '100%',
+      boxSizing: 'border-box'
+    }}>
+      {/* Top Row: Text / Keyword Filters */}
       <div style={{
-        backgroundColor: '#ffffff',
-        borderBottom: '1px solid #e5e7eb',
-        padding: '14px 28px',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '12px',
-        zIndex: 10
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+        gap: '14px'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{
-            width: '36px',
-            height: '36px',
-            borderRadius: '8px',
-            backgroundColor: '#f1f5f9',
-            color: '#334155',
-            border: '1px solid #e2e8f0',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <FileText size={17} />
-          </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0f172a', fontFamily: "'Outfit', sans-serif" }}>
-              Rapportage Uitdraai
-            </h2>
-            <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
-              Overzicht van prompts, stijgers t.o.v. nulmeting, AI-zoekmachines &amp; concurrentie ({activeWorkspace || 'Actief project'}).
-            </p>
-          </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <label style={{ fontSize: '12.5px', fontWeight: 500, color: '#5E5C6E' }}>
+            Klant- of covertitel
+          </label>
+          <input
+            type="text"
+            placeholder={report?.meta?.projectName || 'Bijv. Bedrijfsnaam'}
+            value={customTitle}
+            onChange={(e) => setCustomTitle(e.target.value)}
+            style={{
+              height: '38px',
+              padding: '0 12px',
+              borderRadius: '10px',
+              border: '1px solid #DAD8E5',
+              fontSize: '13px',
+              color: '#1C1B22',
+              backgroundColor: '#FFFFFF',
+              outline: 'none',
+              boxSizing: 'border-box'
+            }}
+          />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => setShowSettings(s => !s)}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <label style={{ fontSize: '12.5px', fontWeight: 500, color: '#5E5C6E' }}>
+            Periode-omschrijving
+          </label>
+          <input
+            type="text"
+            placeholder={report?.meta?.periodLabel || 'oktober 2026 t/m december 2026'}
+            value={customPeriod}
+            onChange={(e) => setCustomPeriod(e.target.value)}
             style={{
-              padding: '8px 14px',
-              borderRadius: '8px',
-              border: '1px solid #e2e8f0',
-              backgroundColor: showSettings ? '#f1f5f9' : '#ffffff',
-              color: '#334155',
-              fontSize: '12.5px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px'
+              height: '38px',
+              padding: '0 12px',
+              borderRadius: '10px',
+              border: '1px solid #DAD8E5',
+              fontSize: '13px',
+              color: '#1C1B22',
+              backgroundColor: '#FFFFFF',
+              outline: 'none',
+              boxSizing: 'border-box'
             }}
-          >
-            <SlidersHorizontal size={13} style={{ color: '#64748b' }} />
-            Instellingen
-          </button>
+          />
+        </div>
 
-          <button
-            type="button"
-            onClick={() => handleDownloadPdf(true)}
-            disabled={loading || downloadingPdf || !report}
-            style={{
-              padding: '8px 14px',
-              borderRadius: '8px',
-              border: '1px solid #e2e8f0',
-              backgroundColor: '#ffffff',
-              color: '#334155',
-              fontSize: '12.5px',
-              fontWeight: 600,
-              cursor: (loading || downloadingPdf || !report) ? 'not-allowed' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <ExternalLink size={13} style={{ color: '#64748b' }} />
-            Open PDF Preview
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleDownloadPdf(false)}
-            disabled={loading || downloadingPdf || !report}
-            style={{
-              padding: '8px 16px',
-              borderRadius: '8px',
-              border: 'none',
-              backgroundColor: '#440099',
-              color: '#ffffff',
-              fontSize: '12.5px',
-              fontWeight: 600,
-              cursor: (loading || downloadingPdf || !report) ? 'not-allowed' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '7px'
-            }}
-          >
-            {downloadingPdf ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
-            {downloadingPdf ? 'PDF wordt gegenereerd...' : 'Download PDF Rapport'}
-          </button>
-
-          {isModal && onClose && (
-            <button
-              type="button"
-              onClick={onClose}
+        {availableKeywords.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <label style={{ fontSize: '12.5px', fontWeight: 500, color: '#5E5C6E' }}>
+              Filter op zoekterm
+            </label>
+            <select
+              value={keywordFilterId}
+              onChange={(e) => setKeywordFilterId(e.target.value)}
               style={{
-                padding: '8px',
-                borderRadius: '50%',
-                border: '1px solid #e5e7eb',
-                backgroundColor: '#ffffff',
-                color: '#4b5563',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center'
+                height: '38px',
+                padding: '0 12px',
+                borderRadius: '10px',
+                border: '1px solid #DAD8E5',
+                fontSize: '13px',
+                color: '#1C1B22',
+                backgroundColor: '#FFFFFF',
+                outline: 'none',
+                boxSizing: 'border-box'
               }}
-              title="Sluiten"
             >
-              <X size={16} />
-            </button>
-          )}
-        </div>
+              <option value="">Alle prompts (hele project)</option>
+              {availableKeywords.map(k => (
+                <option key={k.id} value={k.id}>{k.keyword_text || k.keyword || k.text}</option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
-      {/* Config / Filter Panel */}
-      {showSettings && (
-        <div style={{
-          backgroundColor: '#fafafa',
-          borderBottom: '1px solid #e5e7eb',
-          padding: '14px 28px',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '16px',
-          alignItems: 'flex-end'
-        }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '180px' }}>
-            <label style={{ fontSize: '11px', fontWeight: 700, color: '#4b5563' }}>Klant- / Covertitel</label>
-            <input
-              type="text"
-              placeholder={report?.meta?.projectName || 'Bijv. BEDRIJFSNAAM'}
-              value={customTitle}
-              onChange={(e) => setCustomTitle(e.target.value)}
-              style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '12px', backgroundColor: '#ffffff' }}
-            />
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '210px' }}>
-            <label style={{ fontSize: '11px', fontWeight: 700, color: '#4b5563' }}>Periode omschrijving</label>
-            <input
-              type="text"
-              placeholder={report?.meta?.periodLabel || 'oktober 2026 t/m november 2026'}
-              value={customPeriod}
-              onChange={(e) => setCustomPeriod(e.target.value)}
-              style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '12px', backgroundColor: '#ffffff' }}
-            />
-          </div>
-
-          {availableKeywords.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '190px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 700, color: '#4b5563' }}>Filter op zoekterm</label>
-              <select
-                value={keywordFilterId}
-                onChange={(e) => setKeywordFilterId(e.target.value)}
-                style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '12px', backgroundColor: '#ffffff' }}
-              >
-                <option value="">Alle prompts (Hele project)</option>
-                {availableKeywords.map(k => (
-                  <option key={k.id} value={k.id}>{k.keyword_text || k.keyword || k.text}</option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '260px' }}>
-            <label style={{ fontSize: '11px', fontWeight: 700, color: '#4b5563' }}>Onderdelen in rapportage</label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              {[
-                { key: 'kpis', label: 'Kerncijfers' },
-                { key: 'highlights', label: 'Wat vraagt aandacht?' },
-                { key: 'timeline', label: 'Zichtbaarheid grafiek' },
-                { key: 'prompts', label: 'Prompts & stijgers' },
-                { key: 'engines', label: 'AI Zoekmachines' },
-                { key: 'competitors', label: 'Concurrentie & SoV' }
-              ].map(item => {
-                const active = !!sections[item.key];
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => toggleSection(item.key)}
-                    style={{
-                      padding: '5px 10px',
-                      borderRadius: '6px',
-                      border: `1px solid ${active ? '#0f172a' : '#e2e8f0'}`,
-                      backgroundColor: active ? '#0f172a' : '#ffffff',
-                      color: active ? '#ffffff' : '#64748b',
-                      fontSize: '11.5px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}
-                  >
-                    {active && <Check size={11} />}
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Slide Canvas Area */}
+      {/* Bottom Row: Clean Checkboxes for Report Sections */}
       <div style={{
-        flex: 1,
-        overflowY: 'auto',
-        backgroundColor: '#f1f5f9',
-        padding: '28px 24px 48px 24px',
+        borderTop: '1px solid #EEEDF3',
+        paddingTop: '16px',
         display: 'flex',
         flexDirection: 'column',
-        alignItems: 'center'
+        gap: '10px'
       }}>
-        {loading ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '360px', gap: '12px' }}>
-            <Loader2 size={28} className="spin" style={{ color: '#0f172a' }} />
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>Rapportage wordt samengesteld...</span>
-          </div>
-        ) : error ? (
-          <div style={{
-            padding: '20px 24px',
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#5E5C6E' }}>
+            Onderdelen in rapportage ({selectedSectionCount} van {reportSectionOptions.length})
+          </span>
+          <button
+            type="button"
+            onClick={toggleAllSections}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              fontSize: '12.5px',
+              fontWeight: 500,
+              color: '#440099',
+              cursor: 'pointer'
+            }}
+          >
+            {allSectionsSelected ? 'Alles uitvinken' : 'Alles aanvinken'}
+          </button>
+        </div>
+
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))',
+          gap: '8px'
+        }}>
+          {reportSectionOptions.map(item => {
+            const active = !!sections[item.key];
+            return (
+              <label
+                key={item.key}
+                onClick={(e) => {
+                  e.preventDefault();
+                  toggleSection(item.key);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '10px 13px',
+                  borderRadius: '10px',
+                  border: active ? '1px solid #DCD7FA' : '1px solid #EEEDF3',
+                  backgroundColor: active ? '#FAF9FE' : '#FFFFFF',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                  transition: 'all 0.12s ease'
+                }}
+                onMouseEnter={(e) => {
+                  if (!active) e.currentTarget.style.borderColor = '#DAD8E5';
+                }}
+                onMouseLeave={(e) => {
+                  if (!active) e.currentTarget.style.borderColor = '#EEEDF3';
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={active}
+                  onChange={() => {}}
+                  style={{ display: 'none' }}
+                />
+                <span style={{
+                  width: '18px',
+                  height: '18px',
+                  borderRadius: '5px',
+                  backgroundColor: active ? '#440099' : '#FFFFFF',
+                  border: active ? '1.5px solid #440099' : '1.5px solid #C9C7D4',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  transition: 'all 0.12s ease'
+                }}>
+                  {active && <Check size={12} style={{ color: '#FFFFFF' }} />}
+                </span>
+                <span style={{
+                  fontSize: '13px',
+                  fontWeight: active ? 500 : 400,
+                  color: active ? '#1C1B22' : '#5E5C6E'
+                }}>
+                  {item.label}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderActionButtons = () => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+      <button
+        type="button"
+        onClick={() => setShowSettings(s => !s)}
+        style={{
+          padding: '9px 14px',
+          borderRadius: '10px',
+          border: showSettings ? '1px solid #DCD7FA' : '1px solid #DAD8E5',
+          backgroundColor: showSettings ? '#F4F1FD' : '#FFFFFF',
+          color: '#2B2A33',
+          fontSize: '13px',
+          fontWeight: 500,
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px'
+        }}
+      >
+        <SlidersHorizontal size={14} style={{ color: '#440099' }} />
+        Instellingen
+      </button>
+
+      <button
+        type="button"
+        onClick={() => handleDownloadPdf(true)}
+        disabled={loading || downloadingPdf || !report}
+        style={{
+          padding: '9px 14px',
+          borderRadius: '10px',
+          border: '1px solid #DAD8E5',
+          backgroundColor: '#FFFFFF',
+          color: '#2B2A33',
+          fontSize: '13px',
+          fontWeight: 500,
+          cursor: (loading || downloadingPdf || !report) ? 'not-allowed' : 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px'
+        }}
+      >
+        <ExternalLink size={14} style={{ color: '#440099' }} />
+        PDF-voorbeeld
+      </button>
+
+      <button
+        type="button"
+        onClick={() => handleDownloadPdf(false)}
+        disabled={loading || downloadingPdf || !report}
+        style={{
+          padding: '9px 16px',
+          borderRadius: '10px',
+          border: 'none',
+          backgroundColor: '#440099',
+          color: '#FFFFFF',
+          fontSize: '13.5px',
+          fontWeight: 500,
+          cursor: (loading || downloadingPdf || !report) ? 'not-allowed' : 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '7px'
+        }}
+        onMouseEnter={(e) => { if (!(loading || downloadingPdf || !report)) e.currentTarget.style.backgroundColor = '#36007A'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#440099'; }}
+      >
+        {downloadingPdf ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
+        {downloadingPdf ? 'PDF genereren...' : 'Download PDF-rapport'}
+      </button>
+
+      {isModal && onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          style={{
+            width: '36px',
+            height: '36px',
             borderRadius: '10px',
-            color: '#991b1b',
-            fontSize: '13px',
-            fontWeight: 600
-          }}>
-            {error}
+            border: '1px solid #DAD8E5',
+            backgroundColor: '#FFFFFF',
+            color: '#5E5C6E',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}
+          title="Sluiten"
+        >
+          <X size={16} />
+        </button>
+      )}
+    </div>
+  );
+
+  const renderPreviewBody = () => {
+    if (loading) {
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '340px', gap: '12px' }}>
+          <Loader2 size={28} className="spin" style={{ color: '#440099' }} />
+          <span style={{ fontSize: '13.5px', fontWeight: 500, color: '#5E5C6E' }}>Rapportage wordt samengesteld...</span>
+        </div>
+      );
+    }
+    if (error) {
+      return (
+        <div style={{
+          padding: '18px 22px',
+          backgroundColor: '#FEF2F2',
+          border: '1px solid #FECACA',
+          borderRadius: '12px',
+          color: '#B42318',
+          fontSize: '13.5px',
+          fontWeight: 500
+        }}>
+          {error}
+        </div>
+      );
+    }
+    return renderSlideDeck();
+  };
+
+  if (isModal) {
+    return (
+      <div style={{
+        position: 'fixed',
+        inset: 0,
+        backgroundColor: 'rgba(28, 27, 34, 0.65)',
+        backdropFilter: 'blur(4px)',
+        zIndex: 2000,
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden'
+      }}>
+        <div style={{
+          backgroundColor: '#FFFFFF',
+          borderBottom: '1px solid #E6E5EE',
+          padding: '14px 28px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '12px',
+          zIndex: 10
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '10px',
+              backgroundColor: '#F4F1FD',
+              color: '#440099',
+              border: '1px solid #DCD7FA',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
+              <FileText size={17} />
+            </div>
+            <div>
+              <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 600, color: '#1C1B22' }}>
+                Rapportage samenstellen
+              </h2>
+              <p style={{ margin: 0, fontSize: '12.5px', color: '#5E5C6E' }}>
+                {activeWorkspace || 'Actief project'} · kies onderdelen en download als PDF
+              </p>
+            </div>
           </div>
-        ) : (
-          renderSlideDeck()
-        )}
+
+          {renderActionButtons()}
+        </div>
+
+        <div style={{
+          flex: 1,
+          overflowY: 'auto',
+          backgroundColor: '#F6F6F9',
+          padding: '24px 28px 56px'
+        }}>
+          <div style={{ maxWidth: '1040px', margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+            {showSettings && renderSettingsCard()}
+            {renderPreviewBody()}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fade-in" style={{
+      padding: '32px 36px 64px',
+      backgroundColor: '#F6F6F9',
+      minHeight: '100%',
+      width: '100%',
+      boxSizing: 'border-box'
+    }}>
+      <div style={{
+        maxWidth: '1240px',
+        margin: '0 auto',
+        width: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '22px'
+      }}>
+        {/* Page Header matching Dashboard Style */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
+          <div>
+            <h1 style={{
+              margin: 0,
+              fontSize: '28px',
+              fontWeight: 600,
+              color: '#1C1B22',
+              letterSpacing: '-0.02em',
+              lineHeight: 1.2
+            }}>
+              Rapportage
+            </h1>
+            <p style={{ margin: '6px 0 0 0', fontSize: '14px', color: '#5E5C6E' }}>
+              Stel het PDF-rapport samen voor {activeWorkspace || 'dit project'} en vink aan welke onderdelen je wilt opnemen.
+            </p>
+          </div>
+
+          {renderActionButtons()}
+        </div>
+
+        {showSettings && renderSettingsCard()}
+
+        <div style={{ paddingTop: '4px' }}>
+          {renderPreviewBody()}
+        </div>
       </div>
     </div>
   );
