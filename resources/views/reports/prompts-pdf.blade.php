@@ -224,22 +224,15 @@
   $competitors = $report['competitors'] ?? [];
   $highlights = $report['highlights'] ?? [];
 
-  // SalesWizard wizard-hat / swoosh brand logo SVG data URI
-  $whiteLogoSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="32" viewBox="0 0 180 32">
-    <path d="M11 4 L17 19 L23 16 L18 3 Z" fill="#ffffff"/>
-    <path d="M5 17 C6 24, 15 27, 23 23 C25 22, 26 19, 25 17 C22 21, 14 23, 9 18 Z" fill="#ffffff"/>
-    <path d="M23 4 L24 7 L27 8 L24 9 L23 12 L22 9 L19 8 L22 7 Z" fill="#ffffff"/>
-    <text x="33" y="22" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#ffffff">SalesWizard</text>
-  </svg>';
-  $whiteLogoB64 = base64_encode($whiteLogoSvg);
-
-  $purpleLogoSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="142" height="24" viewBox="0 0 180 32">
-    <path d="M11 4 L17 19 L23 16 L18 3 Z" fill="#3E008A"/>
-    <path d="M5 17 C6 24, 15 27, 23 23 C25 22, 26 19, 25 17 C22 21, 14 23, 9 18 Z" fill="#3E008A"/>
-    <path d="M23 4 L24 7 L27 8 L24 9 L23 12 L22 9 L19 8 L22 7 Z" fill="#3E008A"/>
-    <text x="33" y="22" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="#3E008A">SalesWizard</text>
-  </svg>';
-  $purpleLogoB64 = base64_encode($purpleLogoSvg);
+  // Official SalesWizard brand logo PNG data URIs (exact 252:51 ratio)
+  $whiteLogoPath = public_path('images/saleswizard-logo-white.png');
+  $purpleLogoPath = public_path('images/saleswizard-logo.png');
+  $whiteLogoUri = is_file($whiteLogoPath)
+      ? 'data:image/png;base64,' . base64_encode(file_get_contents($whiteLogoPath))
+      : '';
+  $purpleLogoUri = is_file($purpleLogoPath)
+      ? 'data:image/png;base64,' . base64_encode(file_get_contents($purpleLogoPath))
+      : '';
 
   $pageCounter = 0;
 @endphp
@@ -247,7 +240,7 @@
 {{-- SLIDE 1: COVER --}}
 <div class="slide cover-slide">
   <div class="cover-logo-wrap">
-    <img src="data:image/svg+xml;base64,{{ $whiteLogoB64 }}" width="180" height="32" alt="SalesWizard"/>
+    <img src="{{ $whiteLogoUri }}" width="158" height="32" alt="SalesWizard"/>
   </div>
 
   <div class="cover-main">
@@ -283,7 +276,7 @@
 @if(!empty($sections['kpis']))
 @php $pageCounter++; @endphp
 <div class="slide">
-  <div class="slide-top-logo"><img src="data:image/svg+xml;base64,{{ $purpleLogoB64 }}" width="142" height="24" alt="SalesWizard"/></div>
+  <div class="slide-top-logo"><img src="{{ $purpleLogoUri }}" width="119" height="24" alt="SalesWizard"/></div>
   <div class="slide-top-line"></div>
 
   <div class="slide-body">
@@ -399,7 +392,7 @@
                 </div>
                 <div style="font-size: 10pt; color: #ECFDF5; margin-top: 8pt; font-weight: bold;">
                   @if($meta['hasMultipleMeasurements'])
-                    {{ ($kpis['visibilityDelta'] >= 0 ? '+' : '') . $kpis['visibilityDelta'] }} procentpunt t.o.v. nulmeting ({{ $kpis['baselineVisibilityScore'] }}%)
+                    {{ ($kpis['visibilityDelta'] >= 0 ? '+' : '') . $kpis['visibilityDelta'] }}% t.o.v. nulmeting ({{ $kpis['baselineVisibilityScore'] }}%)
                   @else
                     Startwaarde nulmeting vastgelegd
                   @endif
@@ -427,7 +420,7 @@
 @if(!empty($sections['highlights']) && count($highlights) > 0)
 @php $pageCounter++; @endphp
 <div class="slide">
-  <div class="slide-top-logo"><img src="data:image/svg+xml;base64,{{ $purpleLogoB64 }}" width="142" height="24" alt="SalesWizard"/></div>
+  <div class="slide-top-logo"><img src="{{ $purpleLogoUri }}" width="119" height="24" alt="SalesWizard"/></div>
   <div class="slide-top-line"></div>
 
   <div class="slide-body">
@@ -464,7 +457,7 @@
 @if(!empty($sections['timeline']))
 @php $pageCounter++; @endphp
 <div class="slide">
-  <div class="slide-top-logo"><img src="data:image/svg+xml;base64,{{ $purpleLogoB64 }}" width="142" height="24" alt="SalesWizard"/></div>
+  <div class="slide-top-logo"><img src="{{ $purpleLogoUri }}" width="119" height="24" alt="SalesWizard"/></div>
   <div class="slide-top-line"></div>
 
   <div class="slide-body">
@@ -521,7 +514,7 @@
   $startNr = $chunkIndex * 6;
 @endphp
 <div class="slide">
-  <div class="slide-top-logo"><img src="data:image/svg+xml;base64,{{ $purpleLogoB64 }}" width="142" height="24" alt="SalesWizard"/></div>
+  <div class="slide-top-logo"><img src="{{ $purpleLogoUri }}" width="119" height="24" alt="SalesWizard"/></div>
   <div class="slide-top-line"></div>
 
   <div class="slide-body">
@@ -602,7 +595,7 @@
 @if(!empty($sections['engines']) && count($engines) > 0)
 @php $pageCounter++; @endphp
 <div class="slide">
-  <div class="slide-top-logo"><img src="data:image/svg+xml;base64,{{ $purpleLogoB64 }}" width="142" height="24" alt="SalesWizard"/></div>
+  <div class="slide-top-logo"><img src="{{ $purpleLogoUri }}" width="119" height="24" alt="SalesWizard"/></div>
   <div class="slide-top-line"></div>
 
   <div class="slide-body">
@@ -654,7 +647,7 @@
 @if(!empty($sections['competitors']) && count($competitors) > 0)
 @php $pageCounter++; @endphp
 <div class="slide">
-  <div class="slide-top-logo"><img src="data:image/svg+xml;base64,{{ $purpleLogoB64 }}" width="142" height="24" alt="SalesWizard"/></div>
+  <div class="slide-top-logo"><img src="{{ $purpleLogoUri }}" width="119" height="24" alt="SalesWizard"/></div>
   <div class="slide-top-line"></div>
 
   <div class="slide-body">

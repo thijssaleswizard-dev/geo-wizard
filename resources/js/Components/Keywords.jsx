@@ -6160,9 +6160,9 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
               {currTotalChecks === 0 ? (
                 <span style={{ color: '#6B6979' }}>wachten op meting</span>
               ) : visDeltaPt > 0 ? (
-                <span style={{ color: '#12805C', fontWeight: 500 }}>▲ +{visDeltaPt} pt t.o.v. 0-meting ({baseVisibilityPct}%)</span>
+                <span style={{ color: '#12805C', fontWeight: 500 }}>▲ +{visDeltaPt}% t.o.v. 0-meting ({baseVisibilityPct}%)</span>
               ) : visDeltaPt < 0 ? (
-                <span style={{ color: '#B42318', fontWeight: 500 }}>▼ {Math.abs(visDeltaPt)} pt t.o.v. 0-meting ({baseVisibilityPct}%)</span>
+                <span style={{ color: '#B42318', fontWeight: 500 }}>▼ {Math.abs(visDeltaPt)}% t.o.v. 0-meting ({baseVisibilityPct}%)</span>
               ) : (
                 <span style={{ color: '#5E5C6E' }}>= gelijk aan 0-meting</span>
               )}

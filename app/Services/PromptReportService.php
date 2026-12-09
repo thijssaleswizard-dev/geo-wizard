@@ -483,7 +483,7 @@ class PromptReportService
             $firstT = $timeline[0];
             $lastT = end($timeline);
             $diffVis = $lastT['avgScorePct'] - $firstT['avgScorePct'];
-            $diffLabel = $diffVis > 0 ? "gestegen met +{$diffVis} procentpunt" : ($diffVis < 0 ? 'gedaald met ' . abs($diffVis) . ' procentpunt' : 'stabiel gebleven');
+            $diffLabel = $diffVis > 0 ? "gestegen met +{$diffVis}%" : ($diffVis < 0 ? 'gedaald met ' . abs($diffVis) . '%' : 'stabiel gebleven');
             $timelineSummary = "Ten opzichte van de nulmeting op {$firstT['shortLabel']} is de gemiddelde AI-zichtbaarheid {$diffLabel} (van {$firstT['avgScorePct']}% naar {$lastT['avgScorePct']}%). {$cleanCompany} wordt nu bij {$lastT['mentionedCount']} van de {$lastT['measuredCount']} gemeten prompts genoemd.";
         } elseif (count($timeline) === 1) {
             $onlyT = $timeline[0];

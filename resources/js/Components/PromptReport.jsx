@@ -4,23 +4,17 @@ import {
   X, Check, SlidersHorizontal, TrendingUp, TrendingDown, Minus
 } from 'lucide-react';
 
-const SalesWizardSlideLogo = ({ white = false, height = 22 }) => (
-  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-    <svg width={height * 0.9} height={height} viewBox="0 0 28 30" fill="none">
-      <path d="M11 3 L17 18 L23 15 L18 2 Z" fill={white ? '#ffffff' : '#3E008A'} />
-      <path d="M4 16 C5 23, 14 26, 23 22 C25 21, 26 18, 25 16 C22 20, 14 22, 8 17 Z" fill={white ? '#ffffff' : '#3E008A'} />
-      <path d="M23 3 L24 6 L27 7 L24 8 L23 11 L22 8 L19 7 L22 6 Z" fill={white ? '#ffffff' : '#3E008A'} />
-    </svg>
-    <span style={{
-      fontSize: `${Math.round(height * 0.82)}px`,
-      fontWeight: 800,
-      color: white ? '#ffffff' : '#3E008A',
-      fontFamily: "'Outfit', 'Inter', sans-serif",
-      letterSpacing: '-0.3px'
-    }}>
-      SalesWizard
-    </span>
-  </div>
+const SalesWizardSlideLogo = ({ white = false, height = 24 }) => (
+  <img
+    src={white ? '/images/saleswizard-logo-white.png' : '/images/saleswizard-logo.png'}
+    alt="SalesWizard"
+    style={{
+      height: `${height}px`,
+      width: 'auto',
+      display: 'block',
+      objectFit: 'contain'
+    }}
+  />
 );
 
 const SlideChrome = ({ pageNum, totalPagesLabel, reportTitle, periodLabel, title, subtitle, children }) => (
@@ -45,7 +39,7 @@ const SlideChrome = ({ pageNum, totalPagesLabel, reportTitle, periodLabel, title
     {/* Top Brand Bar */}
     <div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '6px' }}>
-        <SalesWizardSlideLogo white={false} height={22} />
+        <SalesWizardSlideLogo white={false} height={24} />
       </div>
       <div style={{ width: '100%', height: '2px', backgroundColor: '#3CC896', marginBottom: '16px' }} />
 
@@ -236,7 +230,7 @@ export default function PromptReport({
           flexShrink: 0
         }}>
           <div style={{ padding: '32px 60px 0 60px' }}>
-            <SalesWizardSlideLogo white={true} height={26} />
+            <SalesWizardSlideLogo white={true} height={30} />
           </div>
 
           <div style={{ padding: '0 60px' }}>
@@ -403,7 +397,7 @@ export default function PromptReport({
                   <div style={{ fontSize: '36px', fontWeight: 800, lineHeight: 1.1 }}>{kpis.visibilityScore}%</div>
                   <div style={{ fontSize: '11px', color: '#ECFDF5', fontWeight: 700, marginTop: '8px' }}>
                     {meta.hasMultipleMeasurements
-                      ? `${kpis.visibilityDelta >= 0 ? '+' : ''}${kpis.visibilityDelta} procentpunt t.o.v. nulmeting (${kpis.baselineVisibilityScore}%)`
+                      ? `${kpis.visibilityDelta >= 0 ? '+' : ''}${kpis.visibilityDelta}% t.o.v. nulmeting (${kpis.baselineVisibilityScore}%)`
                       : 'Startwaarde nulmeting vastgelegd'}
                   </div>
                 </div>

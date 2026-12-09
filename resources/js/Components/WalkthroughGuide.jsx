@@ -4,154 +4,242 @@ import {
   Play, CheckCircle2, Sparkles, Copy, Check, Download
 } from 'lucide-react';
 
+const MINI_AI_DOMAINS = [
+  { id: 'chatgpt', name: 'ChatGPT', domain: 'openai.com' },
+  { id: 'gemini', name: 'Gemini', domain: 'gemini.google.com' },
+  { id: 'aioverviews', name: 'AI Overviews', domain: 'google.com' },
+  { id: 'aimode', name: 'AI Mode', domain: null },
+  { id: 'perplexity', name: 'Perplexity', domain: 'perplexity.ai' },
+  { id: 'claude', name: 'Claude', domain: 'claude.ai' }
+];
+
+const renderMiniAiIcon = (id, domain, size = 12, muted = false) => {
+  if (id === 'aimode') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        style={{
+          display: 'block',
+          filter: muted ? 'grayscale(100%)' : 'none',
+          opacity: muted ? 0.3 : 1
+        }}
+      >
+        <circle cx="10.5" cy="10.5" r="7" stroke="#4285F4" strokeWidth="2.4" />
+        <line x1="15.7" y1="15.7" x2="21" y2="21" stroke="#34A853" strokeWidth="2.5" strokeLinecap="round" />
+        <path
+          d="M10.5 6.3L11.65 9.35L14.7 10.5L11.65 11.65L10.5 14.7L9.35 11.65L6.3 10.5L9.35 9.35L10.5 6.3Z"
+          fill="#FBBC05"
+        />
+      </svg>
+    );
+  }
+  return (
+    <img
+      src={`https://www.google.com/s2/favicons?domain=${domain}&sz=48`}
+      alt=""
+      style={{
+        width: size,
+        height: size,
+        borderRadius: '3px',
+        objectFit: 'contain',
+        display: 'block',
+        filter: muted ? 'grayscale(100%)' : 'none',
+        opacity: muted ? 0.34 : 1
+      }}
+    />
+  );
+};
+
 const LEGEND_STATUS_ITEMS = [
   {
     badge: (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+        {MINI_AI_DOMAINS.map((eng, idx) => {
+          const isMentioned = idx < 4;
+          const isUnmeasured = idx === 5;
+          return (
+            <span
+              key={eng.id}
+              title={eng.name}
+              style={{
+                width: '21px',
+                height: '21px',
+                borderRadius: '50%',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: isUnmeasured ? 'transparent' : (isMentioned ? '#EAF6F0' : '#F8F8FB'),
+                border: isUnmeasured
+                  ? '1.5px dashed #C9C7D4'
+                  : (isMentioned ? '1.5px solid #12805C' : '1px solid #E2E0EC'),
+                boxSizing: 'border-box'
+              }}
+            >
+              {renderMiniAiIcon(eng.id, eng.domain, 12, !isMentioned)}
+            </span>
+          );
+        })}
+      </span>
+    ),
+    plainLabel: '6 AI-iconen (Vermeld per AI)',
+    meaning: 'Elk icoon staat voor één AI-zoekmachine (ChatGPT, Gemini, AI Overviews, AI Mode, Perplexity en Claude). In kleur met gekleurde rand = genoemd; grijs/gedimd = niet genoemd; gestreepte cirkel = niet gemeten (telt niet negatief mee).'
+  },
+  {
+    badge: (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 500 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#EAF6F0', color: '#0B5E43', border: '1px solid #BFE3D0' }}>
+          ≥60%
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#FFF7E8', color: '#92400E', border: '1px solid #F1DDB3' }}>
+          30–59%
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#FEF2F2', color: '#B42318', border: '1px solid #FECACA' }}>
+          &lt;30%
+        </span>
+      </span>
+    ),
+    plainLabel: 'Randkleur van genoemde AI-iconen',
+    meaning: 'De kleur van de ring rond genoemde AI-iconen laat zien hoe sterk de prompt scoort: groen = sterk (in ≥60% van de gemeten AI\'s genoemd), oranje = matig (30–59%), rood = beperkt (<30%).'
+  },
+  {
+    badge: (
       <span style={{
-        fontSize: '11px',
-        fontWeight: 600,
-        color: '#0f172a',
-        backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        padding: '4px 10px',
-        borderRadius: '6px',
+        fontSize: '12px',
+        fontWeight: 500,
+        color: '#1C1B22',
+        backgroundColor: '#FFFFFF',
+        border: '1px solid #E6E5EE',
+        padding: '3px 10px',
+        borderRadius: '8px',
         display: 'inline-flex',
         alignItems: 'center',
-        gap: '5px',
+        gap: '10px',
         whiteSpace: 'nowrap'
       }}>
-        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#16a34a' }} />
-        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#16a34a' }} />
-        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#16a34a' }} />
-        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#16a34a' }} />
-        <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#cbd5e1' }} />
-        <span style={{ width: '8px', height: '8px', borderRadius: '50%', border: '1.5px dashed #cbd5e1', boxSizing: 'border-box' }} />
+        <span>#2,8</span>
+        <svg width="38" height="14" viewBox="0 0 38 14" aria-hidden="true">
+          <polyline fill="none" stroke="#12805C" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" points="1,11 13,9 25,6 37,3" />
+        </svg>
       </span>
     ),
-    meaning: 'De 6 AI-bolletjes (ChatGPT, Gemini, AI Overviews, AI Mode, Perplexity en Claude). De kleur toont de score: groen = sterk (≥60%), oranje = matig (30–59%), rood = beperkt (<30%). Grijs = niet vermeld; open cirkel = geen meting.'
+    plainLabel: 'Positie (#2,8) & Verloop-lijn',
+    meaning: 'Positie (altijd met 1 decimaal) toont op welke plek jouw merk gemiddeld in het AI-antwoord wordt aanbevolen (#1,0 = helemaal bovenaan). Het lijntje ernaast toont het verloop over alle meetmomenten.'
   },
   {
     badge: (
       <span style={{
         fontSize: '11.5px',
-        fontWeight: 700,
-        color: '#0f172a',
-        backgroundColor: '#f8fafc',
-        border: '1px solid #e2e8f0',
-        padding: '2px 9px',
-        borderRadius: '6px',
-        whiteSpace: 'nowrap'
-      }}>
-        #2,8
-      </span>
-    ),
-    meaning: 'Uw gemiddelde plek in het AI-antwoord op de momenten dat uw merk genoemd wordt (#1,0 = helemaal bovenaan als eerste aanbevolen).'
-  },
-  {
-    badge: (
-      <span style={{
-        fontSize: '11.5px',
-        fontWeight: 700,
-        backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        padding: '2px 9px',
-        borderRadius: '6px',
+        fontWeight: 500,
+        backgroundColor: '#FFFFFF',
+        border: '1px solid #E6E5EE',
+        padding: '3px 10px',
+        borderRadius: '8px',
         display: 'inline-flex',
         alignItems: 'center',
         gap: '8px',
         whiteSpace: 'nowrap'
       }}>
-        <span style={{ color: '#15803d' }}>▲ 2→4</span>
-        <span style={{ color: '#dc2626' }}>▼ 5→3</span>
-        <span style={{ color: '#64748b', fontWeight: 500 }}>= 3→3</span>
+        <span style={{ color: '#12805C' }}>▲ 2 → 4 AI&apos;s</span>
+        <span style={{ color: '#B42318' }}>▼ 5 → 3 AI&apos;s</span>
+        <span style={{ color: '#5E5C6E' }}>= gelijk</span>
       </span>
     ),
-    meaning: 'Trend ten opzichte van de 0-meting: toont in één oogopslag of uw merk door meer (▲ groen), minder (▼ rood) of evenveel (= grijs) AI-zoekmachines wordt genoemd.'
+    plainLabel: 't.o.v. 0-meting (▲ / ▼ / =)',
+    meaning: 'Vergelijkt de huidige meting direct met de 0-meting: groen (▲) betekent in meer AI\'s genoemd, rood (▼) in minder AI\'s, en grijs (=) in evenveel AI\'s (inclusief eventuele positieverschuiving).'
   },
   {
     badge: (
       <span style={{
-        fontSize: '11px',
-        fontWeight: 600,
-        color: '#475569',
-        backgroundColor: '#f8fafc',
-        border: '1px solid #e2e8f0',
-        padding: '2px 9px',
+        fontSize: '11.5px',
+        fontWeight: 500,
+        color: '#440099',
+        backgroundColor: '#F4F1FD',
+        border: '1px solid #DCD7FA',
+        padding: '3px 10px',
         borderRadius: '999px',
         whiteSpace: 'nowrap'
       }}>
-        Top 3 concurrenten &amp; bronnen
+        Uitklaprij · 3 kolommen
       </span>
     ),
-    meaning: 'Klik een prompt-rij open om direct het antwoord per AI, de top 3 genoemde concurrenten en alle gebruikte bronwebsites te bekijken.'
+    plainLabel: 'Uitgeklapt detailpaneel per prompt',
+    meaning: 'Klik op een prompt-rij voor de 3 detailkolommen: (1) resultaat per AI — klik op een AI om het volledige antwoord te lezen, (2) top 3 concurrenten die in plaats van jou genoemd worden, en (3) de bronwebsites die de AI gebruikt.'
   }
 ];
 
 const GLOSSARY_SECTIONS = [
   {
-    category: 'Basisbegrippen',
+    category: 'Kerncijfers bovenaan het dashboard',
     items: [
       {
-        term: 'GEO (Generative Engine Optimization)',
-        desc: 'Het optimaliseren van uw online zichtbaarheid zodat AI-zoekmachines (zoals ChatGPT, Google Gemini en Perplexity) uw bedrijf actief aanbevelen en citeren.'
+        term: 'AI-zichtbaarheid (%)',
+        desc: 'Het percentage van alle uitgevoerde AI-metingen waarin jouw merk wordt genoemd (totaal aantal vermeldingen gedeeld door totaal aantal metingen over alle 6 AI-zoekmachines). Daaronder zie je direct het verschil in % t.o.v. de 0-meting.'
       },
+      {
+        term: 'Gemiddelde positie (bijv. #1,0 of #3,2)',
+        desc: 'De gemiddelde plek binnen de AI-antwoorden op de momenten dat jouw merk genoemd wordt. #1,0 betekent dat je altijd als allereerste wordt aanbevolen; hoe lager het getal, hoe beter.'
+      },
+      {
+        term: 'Prompts met vermelding (bijv. 5 van 6)',
+        desc: 'Bij hoeveel van de gemonitorde klantvragen jouw merk door minimaal één van de 6 AI-zoekmachines wordt genoemd.'
+      },
+      {
+        term: 'Andere merken genoemd',
+        desc: 'Het gemiddeld aantal andere bedrijven en concurrenten dat per zoekvraag door de AI-zoekmachines in hun antwoorden wordt meegenomen.'
+      },
+      {
+        term: 'Ontwikkeling over tijd',
+        desc: 'De lijngrafiek toont hoe jouw AI-zichtbaarheid (%) of gemiddelde positie zich per meetdatum ontwikkelt ten opzichte van de gestippelde 0-metinglijn.'
+      }
+    ]
+  },
+  {
+    category: 'Prompts, zoektermen & 0-meting',
+    items: [
       {
         term: 'Prompt',
-        desc: 'Een volledige, natuurlijke vraag zoals een klant die stelt aan een AI-assistent (bijv. "Welke specialist in duurzame ventilatie is geschikt voor hoogbouw?"). Prompts vormen de basis van elke meting.'
+        desc: 'Een volledige, natuurlijke vraag zoals een klant die stelt aan ChatGPT of Google AI (bijv. "Welke specialist in Velp heeft goede recensies voor tuinaanleg?"). Prompts vormen de basis van elke AI-meting.'
       },
       {
-        term: 'Losse prompt',
-        desc: 'Een losstaande AI-zoekvraag die zelfstandig wordt gemonitord, zonder dat deze gekoppeld hoeft te zijn aan een klassiek Google-zoekwoord.'
+        term: 'Zoekterm',
+        desc: 'Het onderwerp of zoekwoord waaronder bijbehorende prompts overzichtelijk in een eigen kaart worden gegroepeerd, inclusief groepssubtotaal en vergelijking met de 0-meting.'
       },
       {
-        term: 'Zoekterm (Keyword)',
-        desc: 'Een traditioneel Google-zoekwoord (bijv. "ventilatieroosters hoogbouw"). Hiermee volgen we uw klassieke Google-positie en zoekvolume, en groeperen we bijbehorende prompts.'
+        term: '0-meting',
+        desc: 'De allereerste meting van een project of nieuwe prompt. Dit startpunt blijft bewaard zodat elke volgende meting laat zien wat er gestegen of gedaald is.'
       },
       {
-        term: 'AI-zoekmachines (AI Engines)',
-        desc: 'Elke prompt wordt getest in 6 toonaangevende AI-platformen: ChatGPT, Google Gemini, Google AI Overviews, Google AI Mode, Perplexity en Claude.'
+        term: '6 AI-zoekmachines',
+        desc: 'Elke prompt wordt gemeten in 6 toonaangevende AI-platformen: ChatGPT, Google Gemini, Google AI Overviews, Google AI Mode, Perplexity en Claude.'
       }
     ]
   },
   {
-    category: 'Scores & Posities',
+    category: 'Concurrentie, bronnen & tabblad Zoektermen',
     items: [
       {
-        term: '0-meting (Nulmeting)',
-        desc: 'De allereerste meting van uw project of prompt. Dit startpunt blijft bewaard zodat u in grafieken en rapportages precies ziet hoeveel uw zichtbaarheid groeit.'
+        term: 'Plek in ranglijst (bijv. #1, #2)',
+        desc: 'Jouw positie op de totale merkranglijst voor een zoekterm ten opzichte van alle concurrenten, gesorteerd op hoe vaak elk merk door AI wordt genoemd.'
       },
       {
-        term: 'Share of Voice (SoV %)',
-        desc: 'Het aandeel van de gemeten AI-antwoorden waarin uw merk wordt genoemd. Bevelen 3 van de 6 AI-zoekmachines uw bedrijf aan? Dan is uw Share of Voice 50%.'
+        term: 'Vaakst genoemd in plaats van jou',
+        desc: 'De top 3 concurrerende bedrijven die bij een specifieke prompt het vaakst door de AI-zoekmachines worden aanbevolen.'
       },
       {
-        term: 'Rank ( bijv. #1, #2 )',
-        desc: 'Uw plek op de totale concurrentieranglijst voor een zoekterm, gesorteerd op Share of Voice. Rank #1 betekent dat uw merk van alle concurrenten het vaakst door AI wordt genoemd.'
+        term: 'Bronnen die de AI gebruikt',
+        desc: 'De websites, artikelen, gidsen en reviewplatformen die de AI-zoekmachines raadplegen en citeren om hun antwoord samen te stellen (inclusief hoe vaak een bron terugkomt, bijv. 4×).'
       },
       {
-        term: 'Position ( bijv. 1.0, 2.5 )',
-        desc: 'De gemiddelde plek bínnen een AI-antwoord op de momenten dat uw merk genoemd wordt (1.0 = altijd helemaal bovenaan in de tekst aanbevolen). U kunt bijvoorbeeld Rank #3 staan qua aantal vermeldingen, maar Position 1.0 hebben zodra u wél genoemd wordt.'
+        term: 'Zoekvolume',
+        desc: 'Het gemiddeld aantal maandelijkse zoekopdrachten in Google Nederland op een zoekterm ("< 10" bij zeer specifieke nichetermen).'
       },
       {
-        term: 'Search Volume (Zoekvolume)',
-        desc: 'Schatting van het gemiddeld aantal maandelijkse zoekopdrachten in Google Nederland op die zoekterm.'
-      }
-    ]
-  },
-  {
-    category: 'Bronnen, Concurrentie & Metingen',
-    items: [
-      {
-        term: 'Merken / Top Brands',
-        desc: 'Alle bedrijven en concurrenten die door de AI-zoekmachines in dezelfde antwoorden worden genoemd of vergeleken met uw merk.'
-      },
-      {
-        term: 'Bronnen (Citations / Sources)',
-        desc: 'De specifieke webpagina\'s, artikelen en reviewsites die een AI-zoekmachine raadpleegt en als klikbare bronvermelding meestuurt om haar antwoord te onderbouwen.'
-      },
-      {
-        term: 'Scrapen / Opnieuw scrapen',
-        desc: 'Het live opvragen van de nieuwste antwoorden bij alle AI-zoekmachines. Bij opnieuw scrapen worden de actuele cijfers ververst terwijl uw 0-meting en historie bewaard blijven.'
+        term: 'Opnieuw meten',
+        desc: ' Vraagt live nieuwe antwoorden op bij alle 6 AI-zoekmachines. De actuele cijfers en verloopgrafiek worden bijgewerkt terwijl de oorspronkelijke 0-meting bewaard blijft.'
       }
     ]
   }
@@ -174,19 +262,19 @@ export default function WalkthroughGuide({
   const [targetRect, setTargetRect] = useState(null);
 
   const handleCopyGlossary = () => {
-    const lines = ['GEO Wizard — Legenda & Begrippenlijst', ''];
+    const lines = ['GEO Wizard — Help en legenda', ''];
+    lines.push('--- Visuele legenda ---');
+    LEGEND_STATUS_ITEMS.forEach(st => {
+      lines.push(`• ${st.plainLabel}: ${st.meaning}`);
+    });
+    lines.push('');
     GLOSSARY_SECTIONS.forEach(sec => {
       lines.push(`--- ${sec.category} ---`);
       sec.items.forEach(it => {
-        lines.push(`• ${it.term}: ${it.desc}`);
+        lines.push(`• ${it.term}: ${it.desc.trim()}`);
       });
       lines.push('');
     });
-    lines.push('--- Status-indicatoren ---');
-    lines.push('• Vermeld (#1): Uw merk wordt genoemd in het AI-antwoord (#1 = als eerste aanbevolen).');
-    lines.push('• Niet vermeld: De AI-zoekmachine gaf wel antwoord, maar noemde uw merk niet.');
-    lines.push('• 0-meting: Uw startpositie bij de eerste meting, ter vergelijking met nu.');
-    lines.push('• Niet gemeten / Mislukt: Een AI-zoekmachine reageerde tijdelijk niet (telt niet negatief mee).');
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(lines.join('\n')).then(() => {
@@ -201,26 +289,20 @@ export default function WalkthroughGuide({
       return [
         {
           target: '[data-tour="sidebar-workspace"]',
-          title: 'Uw GEO Dashboard',
-          description: 'Hier volgt u hoe vaak en op welke plek uw merk wordt aanbevolen door ChatGPT, Gemini en Perplexity.',
-          tab: 'keywords'
+          title: 'Jouw projectomgeving',
+          description: 'Hier zie je welk domein actief is en schakel je in het menu tussen Prompts en zoektermen, Rapportage en Account en pakket.',
+          tab: 'overview'
         },
         {
           target: '[data-tour="keywords-header"]',
-          title: 'Pakket & Export',
-          description: 'Bekijk uw actieve prompts en download met één klik een Excel-rapport met uw Nulmeting en actuele cijfers.',
-          tab: 'keywords'
-        },
-        {
-          target: '[data-tour="keywords-table"]',
-          title: 'Zoekwoorden & Resultaten',
-          description: 'Klik op een zoekwoord voor de Nulmeting-grafiek, merkposities en de exacte AI-antwoorden.',
-          tab: 'keywords'
+          title: 'Overzicht, CSV & PDF-rapportage',
+          description: 'Bovenaan zie je wanneer de laatste meting en 0-meting zijn gedaan, en download je direct een CSV-export of een PDF-rapportage.',
+          tab: 'overview'
         },
         {
           target: '[data-tour="header-guide-btn"]',
-          title: 'Uitleg & Begrippen',
-          description: 'Klik op "Handleiding" om altijd een korte toelichting op de begrippen en berekeningen te bekijken.'
+          title: 'Help en legenda',
+          description: 'Klik hier om op elk moment de uitleg van alle AI-iconen, kleuren en begrippen terug te lezen of als PDF te downloaden.'
         }
       ];
     }
@@ -228,31 +310,25 @@ export default function WalkthroughGuide({
     return [
       {
         target: '[data-tour="sidebar-workspace"]',
-        title: '1. Klantproject selecteren',
-        description: 'Schakel hierboven direct tussen actieve projecten of ga terug naar het algemene overzicht.'
+        title: '1. Wisselen van klantproject',
+        description: 'Kies linksboven direct een actief klantdomein of keer terug naar het volledige projectenoverzicht.'
       },
       {
         target: '[data-tour="projects-create-btn"]',
-        title: '2. Projecten & Klantaccounts',
-        description: 'Beheer pakketten (15, 30 of 60 prompts) en geef klanten direct veilige read-only toegang met een wachtwoord.',
+        title: '2. Projecten & uitnodigingen',
+        description: 'Maak klantprojecten en gebruikers aan en stuur direct een uitnodigingsmail zodat klanten zelf hun wachtwoord instellen.',
         tab: 'client_admin'
       },
       {
         target: '[data-tour="keywords-header"]',
-        title: '3. Prompts & CSV Export',
-        description: 'Elk zoekwoord genereert 3 AI-prompts. Rechtsboven zie je het live verbruik en exporteer je alles naar CSV.',
-        tab: 'keywords'
-      },
-      {
-        target: '[data-tour="keywords-table"]',
-        title: '4. Nulmeting & Grafieken',
-        description: 'Klik op een zoekwoord voor de Nulmeting-vergelijking, concurrentierankings en antwoorden per AI-model.',
-        tab: 'keywords'
+        title: '3. Prompts, metingen & rapportage',
+        description: 'Voeg prompts toe, start een nieuwe meting of download met één klik een CSV-bestand of klantklare PDF-rapportage.',
+        tab: 'overview'
       },
       {
         target: '[data-tour="header-guide-btn"]',
-        title: '5. Handleiding & Rondleiding',
-        description: 'Gebruik deze knop om begrippen na te slaan of de rondleiding opnieuw te starten.'
+        title: '4. Help en legenda',
+        description: 'Open hier de actuele begrippenlijst, kopieer de uitleg of download de Begrippenlijst-PDF voor klanten.'
       }
     ];
   }, [isKlant]);
@@ -260,7 +336,6 @@ export default function WalkthroughGuide({
   const steps = getTourSteps();
   const currentStepData = steps[tourStep] || steps[0];
 
-  // Auto-switch tab if step requires a specific view
   useEffect(() => {
     if (!isTourActive) return;
     const stepObj = steps[tourStep];
@@ -388,7 +463,7 @@ export default function WalkthroughGuide({
 
   return (
     <>
-      {/* 1. INTERACTIVE TOUR POPUP (HUISSTIJL SALESWIZARD) */}
+      {/* 1. INTERACTIVE TOUR POPUP */}
       {isTourActive && currentStepData && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 9998 }}>
           <div
@@ -396,7 +471,7 @@ export default function WalkthroughGuide({
             style={{
               position: 'fixed',
               inset: 0,
-              backgroundColor: targetRect ? 'transparent' : 'rgba(15, 10, 28, 0.45)',
+              backgroundColor: targetRect ? 'transparent' : 'rgba(28, 27, 34, 0.45)',
               transition: 'all 0.2s ease'
             }}
           />
@@ -409,9 +484,9 @@ export default function WalkthroughGuide({
                 left: `${targetRect.left - 5}px`,
                 width: `${targetRect.width + 10}px`,
                 height: `${targetRect.height + 10}px`,
-                borderRadius: '8px',
-                border: '2px solid var(--brand-accent, #8b5cf6)',
-                boxShadow: '0 0 0 9999px rgba(15, 10, 28, 0.45)',
+                borderRadius: '10px',
+                border: '2px solid #440099',
+                boxShadow: '0 0 0 9999px rgba(28, 27, 34, 0.45)',
                 pointerEvents: 'none',
                 transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
                 zIndex: 9999
@@ -426,11 +501,11 @@ export default function WalkthroughGuide({
               ...getTooltipPositionStyle(),
               width: '340px',
               maxWidth: 'calc(100vw - 32px)',
-              backgroundColor: '#ffffff',
-              borderRadius: 'var(--border-radius-md, 10px)',
+              backgroundColor: '#FFFFFF',
+              borderRadius: '12px',
               padding: '18px 20px',
-              boxShadow: 'var(--shadow-premium, 0 20px 25px -5px rgba(68, 0, 153, 0.08))',
-              border: '1px solid var(--brand-light-border, #e8d9ff)',
+              boxShadow: '0 16px 36px rgba(28, 27, 34, 0.16)',
+              border: '1px solid #DCD7FA',
               zIndex: 10000,
               display: 'flex',
               flexDirection: 'column',
@@ -440,12 +515,13 @@ export default function WalkthroughGuide({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                color: 'var(--brand-primary, #440099)',
-                backgroundColor: 'var(--brand-light, #f5f0ff)',
-                padding: '2px 8px',
-                borderRadius: '12px',
+                fontSize: '11.5px',
+                fontWeight: 600,
+                color: '#440099',
+                backgroundColor: '#F4F1FD',
+                border: '1px solid #DCD7FA',
+                padding: '2px 9px',
+                borderRadius: '999px',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px'
@@ -459,7 +535,7 @@ export default function WalkthroughGuide({
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: 'var(--text-muted, #94a3b8)',
+                  color: '#6B6979',
                   cursor: 'pointer',
                   padding: '2px',
                   display: 'flex'
@@ -473,16 +549,15 @@ export default function WalkthroughGuide({
               <h4 style={{
                 margin: 0,
                 fontSize: '15px',
-                fontWeight: 800,
-                color: 'var(--text-primary, #0f172a)',
-                fontFamily: "'Outfit', sans-serif"
+                fontWeight: 600,
+                color: '#1C1B22'
               }}>
                 {currentStepData.title}
               </h4>
               <p style={{
                 margin: '6px 0 0 0',
                 fontSize: '13px',
-                color: 'var(--text-secondary, #475569)',
+                color: '#5E5C6E',
                 lineHeight: 1.5
               }}>
                 {currentStepData.description}
@@ -493,9 +568,9 @@ export default function WalkthroughGuide({
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              paddingTop: '8px',
+              paddingTop: '10px',
               marginTop: '4px',
-              borderTop: '1px solid var(--border-light, #f1f5f9)'
+              borderTop: '1px solid #EEEDF3'
             }}>
               <button
                 type="button"
@@ -503,9 +578,9 @@ export default function WalkthroughGuide({
                 style={{
                   background: 'none',
                   border: 'none',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: 'var(--text-muted, #94a3b8)',
+                  fontSize: '12.5px',
+                  fontWeight: 500,
+                  color: '#6B6979',
                   cursor: 'pointer',
                   padding: 0
                 }}
@@ -520,12 +595,12 @@ export default function WalkthroughGuide({
                     onClick={handlePrevStep}
                     style={{
                       padding: '6px 10px',
-                      borderRadius: 'var(--border-radius-sm, 6px)',
-                      border: '1px solid var(--border-medium, #e2e8f0)',
-                      backgroundColor: '#ffffff',
-                      color: 'var(--text-secondary, #475569)',
+                      borderRadius: '10px',
+                      border: '1px solid #DAD8E5',
+                      backgroundColor: '#FFFFFF',
+                      color: '#2B2A33',
                       fontSize: '12px',
-                      fontWeight: 600,
+                      fontWeight: 500,
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center'
@@ -538,21 +613,18 @@ export default function WalkthroughGuide({
                   type="button"
                   onClick={handleNextStep}
                   style={{
-                    padding: '6px 14px',
-                    borderRadius: 'var(--border-radius-sm, 6px)',
+                    padding: '7px 14px',
+                    borderRadius: '10px',
                     border: 'none',
-                    backgroundColor: 'var(--brand-primary, #440099)',
-                    color: '#ffffff',
-                    fontSize: '12px',
-                    fontWeight: 700,
+                    backgroundColor: '#440099',
+                    color: '#FFFFFF',
+                    fontSize: '12.5px',
+                    fontWeight: 500,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '4px',
-                    transition: 'background-color 0.15s ease'
+                    gap: '4px'
                   }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--brand-primary-hover, #350077)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--brand-primary, #440099)'; }}
                 >
                   {tourStep === steps.length - 1 ? (
                     <>
@@ -572,13 +644,13 @@ export default function WalkthroughGuide({
         </div>
       )}
 
-      {/* 2. RUSTIGE HANDLEIDING MODAL (HUISSTIJL SALESWIZARD) */}
+      {/* 2. HELP EN LEGENDA MODAL */}
       {isGuideOpen && (
         <div
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(15, 10, 28, 0.55)',
+            backgroundColor: 'rgba(28, 27, 34, 0.55)',
             backdropFilter: 'blur(4px)',
             zIndex: 9995,
             display: 'flex',
@@ -589,52 +661,55 @@ export default function WalkthroughGuide({
           onClick={() => setIsGuideOpen(false)}
         >
           <div
-            className="card fade-in"
+            className="fade-in"
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
-              maxWidth: '720px',
+              maxWidth: '760px',
               maxHeight: '86vh',
-              backgroundColor: 'var(--bg-card, #ffffff)',
-              borderRadius: 'var(--border-radius-lg, 16px)',
-              boxShadow: 'var(--shadow-premium, 0 20px 25px -5px rgba(68, 0, 153, 0.08))',
+              backgroundColor: '#FFFFFF',
+              borderRadius: '14px',
+              boxShadow: '0 20px 44px rgba(28, 27, 34, 0.16)',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
-              border: '1px solid var(--border-medium, #e2e8f0)'
+              border: '1px solid #E6E5EE'
             }}
           >
-            {/* Header: Saleswizard Brand Header */}
+            {/* Header */}
             <div style={{
-              padding: '20px 24px 16px',
+              padding: '18px 24px 16px',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              borderBottom: '1px solid var(--border-light, #f1f5f9)'
+              borderBottom: '1px solid #E6E5EE'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '11px' }}>
                 <div style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: 'var(--border-radius-sm, 6px)',
-                  backgroundColor: 'var(--brand-light, #f5f0ff)',
-                  color: 'var(--brand-primary, #440099)',
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '10px',
+                  backgroundColor: '#F4F1FD',
+                  border: '1px solid #DCD7FA',
+                  color: '#440099',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center'
                 }}>
-                  <BookOpen size={18} />
+                  <BookOpen size={17} />
                 </div>
                 <div>
                   <h2 style={{
                     margin: 0,
                     fontSize: '17px',
-                    fontWeight: 800,
-                    fontFamily: "'Outfit', sans-serif",
-                    color: 'var(--text-primary, #0f172a)'
+                    fontWeight: 600,
+                    color: '#1C1B22'
                   }}>
-                    GEO Wizard — Legenda &amp; Handleiding
+                    Help en legenda
                   </h2>
+                  <p style={{ margin: '1px 0 0 0', fontSize: '12.5px', color: '#5E5C6E' }}>
+                    Uitleg van alle AI-iconen, kleuren, kerncijfers en begrippen
+                  </p>
                 </div>
               </div>
 
@@ -643,38 +718,37 @@ export default function WalkthroughGuide({
                 onClick={() => setIsGuideOpen(false)}
                 style={{
                   background: 'none',
-                  border: 'none',
-                  borderRadius: 'var(--border-radius-sm, 6px)',
-                  padding: '6px',
+                  border: '1px solid #E6E5EE',
+                  borderRadius: '10px',
+                  width: '34px',
+                  height: '34px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'var(--text-muted, #94a3b8)',
+                  color: '#5E5C6E',
                   cursor: 'pointer'
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--text-primary, #0f172a)'; e.currentTarget.style.backgroundColor = 'var(--border-light, #f1f5f9)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-muted, #94a3b8)'; e.currentTarget.style.backgroundColor = 'transparent'; }}
               >
-                <X size={18} />
+                <X size={17} />
               </button>
             </div>
 
-            {/* Saleswizard Tabs */}
+            {/* Tabs & Quick Actions */}
             <div style={{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
               flexWrap: 'wrap',
               gap: '8px',
-              padding: '10px 24px 0',
-              backgroundColor: '#ffffff',
-              borderBottom: '1px solid var(--border-light, #f1f5f9)'
+              padding: '8px 24px 0',
+              backgroundColor: '#FFFFFF',
+              borderBottom: '1px solid #E6E5EE'
             }}>
-              <div style={{ display: 'flex', gap: '6px' }}>
+              <div style={{ display: 'flex', gap: '18px' }}>
                 {[
-                  { id: 'begrippen', label: 'Legenda & Begrippen' },
-                  { id: 'pakketten', label: 'Pakketten & Limieten' },
-                  { id: 'tips', label: 'Tips & Rapportage' }
+                  { id: 'begrippen', label: 'Legenda en begrippen' },
+                  { id: 'pakketten', label: 'Pakketten' },
+                  { id: 'tips', label: 'Werkwijze en tips' }
                 ].map(tab => {
                   const active = guideSection === tab.id;
                   return (
@@ -683,17 +757,17 @@ export default function WalkthroughGuide({
                       type="button"
                       onClick={() => setGuideSection(tab.id)}
                       style={{
-                        padding: '8px 14px',
+                        padding: '9px 2px 11px',
+                        marginBottom: '-1px',
                         borderTop: 'none',
                         borderLeft: 'none',
                         borderRight: 'none',
-                        borderBottom: active ? '2px solid var(--brand-primary, #440099)' : '2px solid transparent',
+                        borderBottom: active ? '2px solid #440099' : '2px solid transparent',
                         backgroundColor: 'transparent',
-                        color: active ? 'var(--brand-primary, #440099)' : 'var(--text-secondary, #475569)',
-                        fontWeight: active ? 700 : 500,
-                        fontSize: '13px',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease'
+                        color: active ? '#1C1B22' : '#6B6979',
+                        fontWeight: active ? 600 : 500,
+                        fontSize: '13.5px',
+                        cursor: 'pointer'
                       }}
                     >
                       {tab.label}
@@ -703,27 +777,27 @@ export default function WalkthroughGuide({
               </div>
 
               {guideSection === 'begrippen' && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingBottom: '8px' }}>
                   {!isKlant && (
                     <button
                       type="button"
                       onClick={handleCopyGlossary}
                       style={{
-                        padding: '5px 11px',
-                        borderRadius: '6px',
-                        border: '1px solid #e2e8f0',
-                        backgroundColor: copiedGlossary ? '#e8f8f2' : '#f8fafc',
-                        color: copiedGlossary ? '#1f7a5c' : '#334155',
-                        fontSize: '11.5px',
-                        fontWeight: 600,
+                        padding: '6px 12px',
+                        borderRadius: '10px',
+                        border: copiedGlossary ? '1px solid #BFE3D0' : '1px solid #DAD8E5',
+                        backgroundColor: copiedGlossary ? '#EAF6F0' : '#FFFFFF',
+                        color: copiedGlossary ? '#0B5E43' : '#2B2A33',
+                        fontSize: '12px',
+                        fontWeight: 500,
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '5px',
                         cursor: 'pointer'
                       }}
                     >
-                      {copiedGlossary ? <Check size={12} /> : <Copy size={12} />}
-                      {copiedGlossary ? 'Gekopieerd!' : 'Kopieer tekst'}
+                      {copiedGlossary ? <Check size={12} /> : <Copy size={12} style={{ color: '#440099' }} />}
+                      {copiedGlossary ? 'Gekopieerd' : 'Kopieer tekst'}
                     </button>
                   )}
                   <a
@@ -731,12 +805,12 @@ export default function WalkthroughGuide({
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
-                      padding: '5px 12px',
-                      borderRadius: '6px',
+                      padding: '6px 13px',
+                      borderRadius: '10px',
                       backgroundColor: '#440099',
-                      color: '#ffffff',
-                      fontSize: '11.5px',
-                      fontWeight: 600,
+                      color: '#FFFFFF',
+                      fontSize: '12px',
+                      fontWeight: 500,
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '5px',
@@ -756,46 +830,47 @@ export default function WalkthroughGuide({
               padding: '20px 24px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '16px',
+              gap: '18px',
               overflowY: 'auto',
+              backgroundColor: '#F6F6F9',
               flex: 1
             }}>
               {guideSection === 'begrippen' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  {/* 1. Visuele Status Legenda */}
+                  {/* 1. Visuele Legenda */}
                   <div style={{
-                    padding: '14px 16px',
-                    borderRadius: '8px',
-                    backgroundColor: '#f8fafc',
-                    border: '1px solid #e2e8f0',
+                    padding: '16px 18px',
+                    borderRadius: '12px',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #DCD7FA',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '10px'
+                    gap: '12px'
                   }}>
                     <div style={{
-                      fontSize: '11.5px',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.5px',
+                      fontSize: '13px',
+                      fontWeight: 600,
                       color: '#440099'
                     }}>
-                      Visuele Legenda (Labels &amp; Kleuren)
+                      Visuele legenda (AI-iconen, kleuren en symbolen)
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                       {LEGEND_STATUS_ITEMS.map((st, sIdx) => (
                         <div
                           key={sIdx}
                           style={{
                             display: 'flex',
                             alignItems: 'flex-start',
-                            gap: '12px',
-                            flexWrap: 'wrap'
+                            gap: '14px',
+                            flexWrap: 'wrap',
+                            paddingTop: sIdx > 0 ? '10px' : 0,
+                            borderTop: sIdx > 0 ? '1px solid #EEEDF3' : 'none'
                           }}
                         >
-                          <div style={{ minWidth: '185px', paddingTop: '1px' }}>
+                          <div style={{ minWidth: '210px', paddingTop: '2px' }}>
                             {st.badge}
                           </div>
-                          <div style={{ flex: 1, minWidth: '220px', fontSize: '12.5px', color: '#475569', lineHeight: 1.5 }}>
+                          <div style={{ flex: 1, minWidth: '240px', fontSize: '12.5px', color: '#5E5C6E', lineHeight: 1.55 }}>
                             {st.meaning}
                           </div>
                         </div>
@@ -807,35 +882,36 @@ export default function WalkthroughGuide({
                   {GLOSSARY_SECTIONS.map((sec, secIdx) => (
                     <div key={secIdx} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       <div style={{
-                        fontSize: '11.5px',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                        color: '#64748b'
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        color: '#1C1B22',
+                        paddingLeft: '2px'
                       }}>
                         {sec.category}
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <div style={{
+                        backgroundColor: '#FFFFFF',
+                        border: '1px solid #E6E5EE',
+                        borderRadius: '12px',
+                        overflow: 'hidden'
+                      }}>
                         {sec.items.map((item, idx) => (
                           <div
                             key={idx}
                             style={{
-                              padding: '10px 14px',
-                              borderRadius: '6px',
-                              backgroundColor: '#ffffff',
-                              border: '1px solid #e2e8f0'
+                              padding: '12px 16px',
+                              borderBottom: idx < sec.items.length - 1 ? '1px solid #EEEDF3' : 'none'
                             }}
                           >
                             <div style={{
                               fontSize: '13px',
-                              fontWeight: 700,
-                              color: '#0f172a',
-                              marginBottom: '2px',
-                              fontFamily: "'Outfit', sans-serif"
+                              fontWeight: 600,
+                              color: '#1C1B22',
+                              marginBottom: '3px'
                             }}>
                               {item.term}
                             </div>
-                            <div style={{ fontSize: '12.5px', color: '#475569', lineHeight: 1.5 }}>
+                            <div style={{ fontSize: '12.5px', color: '#5E5C6E', lineHeight: 1.55 }}>
                               {item.desc}
                             </div>
                           </div>
@@ -847,19 +923,19 @@ export default function WalkthroughGuide({
               )}
 
               {guideSection === 'pakketten' && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
                   {[
-                    { name: 'AI Starter', kws: '5 keywords', prompts: '15 prompts', price: '€195/mnd' },
-                    { name: 'AI Pro', kws: '10 keywords', prompts: '30 prompts', price: '€350/mnd' },
-                    { name: 'AI Enterprise', kws: '20 keywords', prompts: '60 prompts', price: '€700/mnd' }
+                    { name: 'AI Starter', kws: '5 zoektermen', prompts: '15 prompts', price: '€ 195 / mnd' },
+                    { name: 'AI Pro', kws: '10 zoektermen', prompts: '30 prompts', price: '€ 350 / mnd' },
+                    { name: 'AI Enterprise', kws: '20 zoektermen', prompts: '60 prompts', price: '€ 700 / mnd' }
                   ].map((pkg, idx) => (
                     <div
                       key={idx}
                       style={{
-                        padding: '16px 14px',
-                        borderRadius: 'var(--border-radius-md, 10px)',
-                        backgroundColor: 'var(--bg-app, #f8fafc)',
-                        border: '1px solid var(--border-medium, #e2e8f0)',
+                        padding: '18px 16px',
+                        borderRadius: '12px',
+                        backgroundColor: '#FFFFFF',
+                        border: '1px solid #E6E5EE',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
@@ -867,26 +943,33 @@ export default function WalkthroughGuide({
                         textAlign: 'center'
                       }}
                     >
-                      <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--brand-primary, #440099)' }}>
+                      <span style={{
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: '#440099',
+                        backgroundColor: '#F4F1FD',
+                        border: '1px solid #DCD7FA',
+                        padding: '2px 10px',
+                        borderRadius: '999px'
+                      }}>
                         {pkg.name}
                       </span>
                       <span style={{
-                        fontSize: '20px',
-                        fontWeight: 800,
-                        color: 'var(--text-primary, #0f172a)',
-                        fontFamily: "'Outfit', sans-serif",
-                        marginTop: '2px'
+                        fontSize: '22px',
+                        fontWeight: 600,
+                        color: '#1C1B22',
+                        marginTop: '6px'
                       }}>
                         {pkg.prompts}
                       </span>
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted, #94a3b8)', fontWeight: 600 }}>
-                        Max. {pkg.kws}
+                      <span style={{ fontSize: '12px', color: '#6B6979' }}>
+                        Richtlijn: {pkg.kws}
                       </span>
                       <span style={{
-                        fontSize: '12px',
-                        color: 'var(--text-secondary, #475569)',
-                        fontWeight: 700,
-                        marginTop: '4px'
+                        fontSize: '13px',
+                        color: '#2B2A33',
+                        fontWeight: 500,
+                        marginTop: '6px'
                       }}>
                         {pkg.price}
                       </span>
@@ -896,44 +979,46 @@ export default function WalkthroughGuide({
               )}
 
               {guideSection === 'tips' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E6E5EE',
+                  borderRadius: '12px',
+                  overflow: 'hidden'
+                }}>
                   {[
                     {
-                      title: 'Metingen & Crawlen',
+                      title: '0-meting en automatische vervolgmetingen',
                       desc: isKlant
-                        ? 'De Nulmeting is bij de start vastgelegd. Dagelijkse automatische scans houden uw grafiek en merkaanbevelingen actueel.'
-                        : 'De eerste scan is de Nulmeting. Handmatig op "Opnieuw Scrapen" klikken kost AI-tegoed. Afspraak: scan alleen handmatig opnieuw bij de status "Mislukt". Wijzigingen op de website worden vanzelf meegenomen in de eerstvolgende dagelijkse scan.'
+                        ? 'Bij de start van jouw project is de 0-meting vastgelegd. Vervolgmetingen werken de grafiek Ontwikkeling over tijd en de vergelijking per prompt automatisch bij.'
+                        : 'De eerste scan van een prompt legt automatisch de 0-meting vast. Klik alleen handmatig op "Opnieuw meten" wanneer je direct een nieuwe meting wilt draaien (elke live scan verbruikt API-tegoed).'
                     },
                     {
-                      title: 'Excel / CSV Rapportage',
-                      desc: 'Klik rechtsboven op "Export CSV" om een overzichtelijke spreadsheet te downloaden met de Nulmeting en alle actuele scores.'
+                      title: 'CSV-export en PDF-rapportage',
+                      desc: 'Gebruik rechtsboven "CSV" voor een spreadsheet met alle ruwe meetdata, of klik op "Rapportage" om zelf met vinkjes een PDF-presentatie op maat samen te stellen.'
                     },
                     {
-                      title: 'Klanttoegang (Read-only)',
+                      title: 'Klanttoegang via uitnodigingsmail',
                       desc: isKlant
-                        ? 'In uw omgeving kunt u alle resultaten, grafieken en AI-antwoorden veilig inzien en exporteren zonder instellingen te wijzigen.'
-                        : 'Vul bij Projects een e-mail en wachtwoord in om de klant direct read-only toegang te geven tot zijn eigen dashboard.'
+                        ? 'In jouw klantomgeving kun je veilig alle prompts, AI-antwoorden, concurrenten, bronnen en rapportages bekijken en downloaden.'
+                        : 'Bij het aanmaken van een klant of project kun je direct een uitnodigingsmail versturen zodat de klant zelf zijn wachtwoord instelt en alleen zijn eigen project ziet.'
                     }
-                  ].map((tip, idx) => (
+                  ].map((tip, idx, arr) => (
                     <div
                       key={idx}
                       style={{
-                        padding: '12px 14px',
-                        borderRadius: 'var(--border-radius-sm, 6px)',
-                        backgroundColor: 'var(--bg-app, #f8fafc)',
-                        border: '1px solid var(--border-light, #f1f5f9)'
+                        padding: '14px 18px',
+                        borderBottom: idx < arr.length - 1 ? '1px solid #EEEDF3' : 'none'
                       }}
                     >
                       <div style={{
-                        fontSize: '13px',
-                        fontWeight: 700,
-                        color: 'var(--brand-primary, #440099)',
-                        marginBottom: '2px',
-                        fontFamily: "'Outfit', sans-serif"
+                        fontSize: '13.5px',
+                        fontWeight: 600,
+                        color: '#1C1B22',
+                        marginBottom: '4px'
                       }}>
                         {tip.title}
                       </div>
-                      <div style={{ fontSize: '13px', color: 'var(--text-secondary, #475569)', lineHeight: 1.5 }}>
+                      <div style={{ fontSize: '13px', color: '#5E5C6E', lineHeight: 1.55 }}>
                         {tip.desc}
                       </div>
                     </div>
@@ -944,9 +1029,9 @@ export default function WalkthroughGuide({
 
             {/* Footer */}
             <div style={{
-              padding: '14px 24px',
-              borderTop: '1px solid var(--border-light, #f1f5f9)',
-              backgroundColor: '#ffffff',
+              padding: '13px 24px',
+              borderTop: '1px solid #E6E5EE',
+              backgroundColor: '#FFFFFF',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center'
@@ -955,20 +1040,20 @@ export default function WalkthroughGuide({
                 type="button"
                 onClick={handleStartTourFromGuide}
                 style={{
-                  padding: '7px 14px',
-                  borderRadius: '20px',
-                  border: '1px solid var(--brand-light-border, #e8d9ff)',
-                  backgroundColor: 'var(--brand-light, #f5f0ff)',
-                  color: 'var(--brand-primary, #440099)',
-                  fontSize: '12px',
-                  fontWeight: 700,
+                  padding: '8px 14px',
+                  borderRadius: '10px',
+                  border: '1px solid #DCD7FA',
+                  backgroundColor: '#F4F1FD',
+                  color: '#440099',
+                  fontSize: '12.5px',
+                  fontWeight: 500,
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px'
                 }}
               >
-                <Play size={12} />
+                <Play size={13} />
                 Rondleiding starten
               </button>
 
@@ -976,18 +1061,15 @@ export default function WalkthroughGuide({
                 type="button"
                 onClick={() => setIsGuideOpen(false)}
                 style={{
-                  padding: '8px 20px',
-                  borderRadius: '20px',
+                  padding: '8px 18px',
+                  borderRadius: '10px',
                   border: 'none',
-                  backgroundColor: 'var(--brand-primary, #440099)',
-                  color: '#ffffff',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'background-color 0.15s ease'
+                  backgroundColor: '#440099',
+                  color: '#FFFFFF',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  cursor: 'pointer'
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--brand-primary-hover, #350077)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--brand-primary, #440099)'; }}
               >
                 Sluiten
               </button>
