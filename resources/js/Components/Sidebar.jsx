@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   ChevronDown, ChevronUp, LayoutDashboard, Award,
-  Compass, HelpCircle, Settings, Users, ExternalLink, Coins, FileText, NewReleases, Globe
+  Compass, HelpCircle, Settings, Users, ExternalLink, Coins, FileText, NewReleases, Globe, Link2
 } from 'lucide-react';
 
 const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size = 20, style = {} }) => {
@@ -63,6 +63,7 @@ export default function Sidebar({
 
   const brandReportItems = [
     { id: 'overview', label: 'Prompts en zoektermen', icon: LayoutDashboard },
+    { id: 'source_tracker', label: 'Source tracker', icon: Link2 },
     { id: 'report', label: 'Rapportage', icon: FileText }
   ];
 
@@ -70,7 +71,7 @@ export default function Sidebar({
     ? [
       { id: 'prompt_research', label: 'AI Prompt Research', icon: Compass },
       { id: 'llm_costs', label: 'DataForSEO kosten', icon: Coins },
-      { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.8' }
+      { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.9' }
     ]
     : [];
 
@@ -390,7 +391,7 @@ export default function Sidebar({
               { id: 'client_admin', label: 'Projecten', icon: LayoutDashboard },
               { id: 'users', label: 'Gebruikers en toegang', icon: Users },
               { id: 'llm_costs', label: 'DataForSEO kosten', icon: Coins },
-              { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.8' }
+              { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.9' }
             ].map(nav => renderNavItem(nav))}
           </div>
         ) : (

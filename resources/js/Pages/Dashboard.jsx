@@ -16,6 +16,7 @@ import PromptReport from '@/Components/PromptReport';
 import PaymentSimulator from '@/Components/PaymentSimulator';
 import LlmCosts from '@/Components/LlmCosts';
 import WhatsNew from '@/Components/WhatsNew';
+import SourceTracker from '@/Components/SourceTracker';
 import WalkthroughGuide from '@/Components/WalkthroughGuide';
 import {
   Bell, HelpCircle, MessageSquare, ShieldAlert, Sparkles, User, LogOut, BookOpen, NewReleases
@@ -330,6 +331,7 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
     switch (activeTab) {
       case 'overview': return 'Overview Dashboard';
       case 'report': return 'Rapportage';
+      case 'source_tracker': return 'Source tracker';
       case 'keywords': return 'Keywords';
       case 'citations': return 'Citations';
       case 'recommendations': return 'GEO Recommendations';
@@ -374,6 +376,9 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
       if (activeTab === 'report') {
         return <PromptReport key={`report_${activeWorkspace}`} activeWorkspace={activeWorkspace} currentUser={currentUser} />;
       }
+      if (activeTab === 'source_tracker') {
+        return <SourceTracker key={`sources_${activeWorkspace}`} activeWorkspace={activeWorkspace} currentUser={currentUser} />;
+      }
       return <Keywords key={activeWorkspace} currentUser={currentUser} activeWorkspace={activeWorkspace} activeClient={activeClient} enabledEngines={enabledEngines} onUpdateAddonPrompts={handleUpdateAddonPrompts} onOpenGuide={() => setIsGuideOpen(true)} />;
     }
     if (activeTab === 'llm_costs') {
@@ -393,6 +398,8 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
         return <Keywords key={activeWorkspace} currentUser={currentUser} activeWorkspace={activeWorkspace} activeClient={activeClient} enabledEngines={enabledEngines} onUpdateAddonPrompts={handleUpdateAddonPrompts} onOpenGuide={() => setIsGuideOpen(true)} />;
       case 'report':
         return <PromptReport key={`report_${activeWorkspace}`} activeWorkspace={activeWorkspace} currentUser={currentUser} />;
+      case 'source_tracker':
+        return <SourceTracker key={`sources_${activeWorkspace}`} activeWorkspace={activeWorkspace} currentUser={currentUser} />;
       case 'keywords':
         return <Keywords key={activeWorkspace} currentUser={currentUser} activeWorkspace={activeWorkspace} activeClient={activeClient} enabledEngines={enabledEngines} onUpdateAddonPrompts={handleUpdateAddonPrompts} onOpenGuide={() => setIsGuideOpen(true)} />;
       case 'citations':

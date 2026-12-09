@@ -95,6 +95,7 @@ export const Info = createMaterialIcon('info');
 export const Key = createMaterialIcon('vpn_key');
 export const Layers = createMaterialIcon('layers');
 export const LayoutDashboard = createMaterialIcon('dashboard');
+export const Link2 = createMaterialIcon('link');
 export const Loader2 = createMaterialIcon('autorenew');
 export const Lock = createMaterialIcon('lock');
 export const LockKeyhole = createMaterialIcon('lock');

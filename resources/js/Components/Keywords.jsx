@@ -334,12 +334,27 @@ const EngineDotsIndicator = ({ prompt, showSubtext = true }) => {
             lineHeight: 1.45
           }}
         >
-          <div style={{ fontWeight: 600, color: '#EEEDF3', marginBottom: '6px', display: 'flex', justifyContent: 'space-between' }}>
+          <div style={{ fontWeight: 600, color: '#EEEDF3', marginBottom: liveMentioned > 0 ? '3px' : '6px', display: 'flex', justifyContent: 'space-between' }}>
             <span>Vermeld per AI</span>
-            <span style={{ color: liveMentioned > 0 ? '#6EE7B7' : '#9E9CAB' }}>
-              {liveMentioned} van {liveMeasured}
+            <span style={{ color: liveMentioned > 0 ? (scoreTheme.tier === 'good' ? '#6EE7B7' : scoreTheme.tier === 'medium' ? '#FCD34D' : '#FCA5A5') : '#9E9CAB' }}>
+              {liveMentioned} van {liveMeasured} ({scoreTheme.pct}%)
             </span>
           </div>
+          {liveMentioned > 0 && (
+            <div style={{
+              fontSize: '10.8px',
+              color: scoreTheme.tier === 'good' ? '#A7F3D0' : scoreTheme.tier === 'medium' ? '#FDE68A' : '#FECACA',
+              marginBottom: '7px',
+              paddingBottom: '6px',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.1)'
+            }}>
+              {scoreTheme.tier === 'good'
+                ? 'Groene ring: sterke promptscore (≥60% van AI\'s)'
+                : scoreTheme.tier === 'medium'
+                  ? 'Oranje ring: matige promptscore (30–59% van AI\'s)'
+                  : 'Rode ring: beperkte promptscore (<30% van AI\'s)'}
+            </div>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             {states.map((st) => (
               <div
@@ -1490,7 +1505,7 @@ const renderInlineRichTokens = (text, targetCompany, citationsList = [], keyPref
   return nodes;
 };
 
-const RichAiMarkdownView = ({ content, targetCompany, citations = [] }) => {
+export const RichAiMarkdownView = ({ content, targetCompany, citations = [] }) => {
   if (!content) return null;
 
   const lines = String(content).replace(/\r\n/g, '\n').split('\n');
@@ -3780,7 +3795,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
         <TermTooltip
           label="Vermeld per AI"
           title="Vermelding per AI-zoekmachine"
-          text="Elk icoontje staat voor één AI-engine (ChatGPT, Gemini, AI Overviews, AI Mode, Perplexity en Claude). In kleur met gekleurde rand = genoemd (groen/oranje/rood volgt hoe sterk de totaalscore is), grijs = niet genoemd en gestreept = niet gemeten."
+          text="Elk icoontje staat voor één AI-zoekmachine (ChatGPT, Gemini, AI Overviews, AI Mode, Perplexity en Claude). Gekleurde ring + icoon in kleur = genoemd in die AI; grijs = niet genoemd; gestreept = niet gemeten. De ringkleur volgt de totaalscore van de hele prompt: groen bij ≥60% (bijv. 4–6 van 6 AI's), oranje bij 30–59% (2–3 van 6) en rood bij <30% (1 van 6)."
         />
       </div>
       <div>
@@ -3814,18 +3829,18 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
       color: '#6B6979'
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-        <span>AI-iconen:</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+        <span style={{ fontWeight: 500, color: '#5E5C6E' }}>Ringkleur genoemde AI&apos;s (promptscore):</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }} title="Genoemd in 60% of meer van de gemeten AI's bij deze prompt">
           <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: '#EAF6F0', border: '1.5px solid #12805C', boxSizing: 'border-box', display: 'inline-block' }} />
-          <span>genoemd · sterk (≥60%)</span>
+          <span>groen = ≥60% (bijv. 4–6 van 6)</span>
         </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }} title="Genoemd in 30% t/m 59% van de gemeten AI's bij deze prompt">
           <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: '#FFF7E8', border: '1.5px solid #D97706', boxSizing: 'border-box', display: 'inline-block' }} />
-          <span>genoemd · matig (30–59%)</span>
+          <span>oranje = 30–59% (2–3 van 6)</span>
         </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }} title="Genoemd in minder dan 30% van de gemeten AI's bij deze prompt">
           <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: '#FEF2F2', border: '1.5px solid #B42318', boxSizing: 'border-box', display: 'inline-block' }} />
-          <span>genoemd · beperkt (&lt;30%)</span>
+          <span>rood = &lt;30% (1 van 6)</span>
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
           <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: '#F8F8FB', border: '1px solid #E2E0EC', boxSizing: 'border-box', display: 'inline-block' }} />

@@ -9,6 +9,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PromptController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SourceTrackerController;
 use App\Http\Controllers\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -58,6 +59,9 @@ Route::post('/prompts/bulk-delete', [PromptController::class, 'bulkDelete']);
 
 // Citations & Overview Routes
 Route::get('/citations', [CitationController::class, 'index']);
+Route::get('/source-tracker', [SourceTrackerController::class, 'index']);
+Route::get('/source-tracker/domain', [SourceTrackerController::class, 'domain']);
+Route::post('/source-tracker/category', [SourceTrackerController::class, 'updateCategory']);
 Route::get('/overview-stats', [OverviewController::class, 'stats']);
 Route::get('/recommendations', [OverviewController::class, 'recommendations']);
 Route::get('/notifications', [OverviewController::class, 'notifications']);

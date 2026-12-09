@@ -169,7 +169,7 @@
     <h1 class="header-title">GEO Wizard — Help en legenda</h1>
     <div class="header-accent"></div>
     <p class="header-subtitle">
-      Heldere uitleg van de 6 AI-iconen, kleurringen, kerncijfers en begrippen in jouw AI-zichtbaarheidsdashboard.
+      Heldere uitleg van de 6 AI-iconen, kleurringen, kerncijfers, Source tracker en begrippen in jouw AI-zichtbaarheidsdashboard.
     </p>
   </div>
 
@@ -187,7 +187,7 @@
           <span class="chip chip-amber">30&ndash;59%</span>
           <span class="chip chip-red">&lt;30%</span>
         </td>
-        <td>De randkleur rond genoemde AI-iconen toont hoe sterk de prompt scoort: <strong>groen</strong> = sterk (&ge;60% van gemeten AI&rsquo;s), <strong>oranje</strong> = matig (30&ndash;59%), <strong>rood</strong> = beperkt (&lt;30%).</td>
+        <td><strong>Groene, oranje of rode ring bij Vermeld per AI</strong>: alleen AI&rsquo;s waarin jouw merk genoemd wordt krijgen een gekleurde ring (niet-genoemde AI&rsquo;s zijn grijs). Alle genoemde bolletjes op dezelfde rij krijgen dezelfde kleur op basis van de totaalscore van die prompt: <strong>groen</strong> = sterk (&ge;60%, bijv. 4&ndash;6 van 6 AI&rsquo;s), <strong>oranje</strong> = matig (30&ndash;59%, bijv. 2&ndash;3 van 6), <strong>rood</strong> = beperkt (&lt;30%, bijv. 1 van 6).</td>
       </tr>
       <tr>
         <td><span class="chip">#2,8 &amp; Verloop</span></td>
@@ -259,6 +259,34 @@
   <div class="term-card">
     <p class="term-title">Bronnen die de AI gebruikt</p>
     <p class="term-desc">De specifieke webpagina&rsquo;s, gidsen en reviewsites die AI-zoekmachines raadplegen en citeren om hun antwoord te onderbouwen (inclusief hoe vaak een bron terugkomt, bijv. 4&times;).</p>
+  </div>
+
+  <!-- 4. Source tracker -->
+  <div class="section-heading">4. Source tracker (bronnen en citaties)</div>
+
+  <div class="term-card">
+    <p class="term-title">Source tracker</p>
+    <p class="term-desc">Overzicht van alle websites (domeinen) en specifieke webpagina&rsquo;s waar AI-zoekmachines in hun antwoorden naar verwijzen als bron, inclusief verdeling per AI, broncategorie en contenttype.</p>
+  </div>
+
+  <div class="term-card">
+    <p class="term-title">Keer geciteerd en aandeel (%)</p>
+    <p class="term-desc">Hoe vaak een domein als bron-URL in gemeten AI-antwoorden is aangehaald en welk percentage dat is van alle citaties. E&eacute;n AI-antwoord kan meerdere pagina&rsquo;s van hetzelfde domein tegelijk citeren (bijvoorbeeld meerdere overzichtspagina&rsquo;s op Werkspot).</p>
+  </div>
+
+  <div class="term-card">
+    <p class="term-title">Geciteerd door</p>
+    <p class="term-desc">Laat met AI-iconen zien welke AI-zoekmachines (zoals ChatGPT, Gemini, AI Overviews, AI Mode, Perplexity en Claude) dit domein als bron hebben aangehaald.</p>
+  </div>
+
+  <div class="term-card">
+    <p class="term-title">Jouw merk in antwoord (%)</p>
+    <p class="term-desc">In hoeveel van de unieke AI-antwoorden met deze bron jouw merk ook wordt genoemd (bijvoorbeeld 41% (7/17)). Let op: dit betekent niet automatisch dat jouw merk op die bronwebsite zelf staat &mdash; een AI kan bijvoorbeeld een overzicht of prijsindicatie van Werkspot citeren en in datzelfde antwoord jouw bedrijf aanbevelen op basis van je Google-reviews of eigen website. Klik op een domein om de detailpagina te openen en per prompt het volledige AI-antwoord te lezen.</p>
+  </div>
+
+  <div class="term-card">
+    <p class="term-title">Aandeel eigen website en broncategorie&euml;n</p>
+    <p class="term-desc">Welk deel van alle AI-citaties rechtstreeks naar jouw eigen domein verwijst versus externe bronnen zoals gidsen &amp; reviewplatformen, concurrenten, redactionele sites of webshops. Categorie&euml;n worden automatisch herkend en zijn per domein aan te passen.</p>
   </div>
 
 </body>

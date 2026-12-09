@@ -90,20 +90,29 @@ const LEGEND_STATUS_ITEMS = [
   },
   {
     badge: (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 500 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#EAF6F0', color: '#0B5E43', border: '1px solid #BFE3D0' }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '11.5px', fontWeight: 500 }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#0B5E43' }}>
+          <span style={{ width: '20px', height: '20px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAF6F0', border: '1.5px solid #12805C', boxSizing: 'border-box' }}>
+            {renderMiniAiIcon('chatgpt', 'openai.com', 11, false)}
+          </span>
           ≥60%
         </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#FFF7E8', color: '#92400E', border: '1px solid #F1DDB3' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#92400E' }}>
+          <span style={{ width: '20px', height: '20px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF7E8', border: '1.5px solid #D97706', boxSizing: 'border-box' }}>
+            {renderMiniAiIcon('chatgpt', 'openai.com', 11, false)}
+          </span>
           30–59%
         </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#FEF2F2', color: '#B42318', border: '1px solid #FECACA' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#B42318' }}>
+          <span style={{ width: '20px', height: '20px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FEF2F2', border: '1.5px solid #B42318', boxSizing: 'border-box' }}>
+            {renderMiniAiIcon('chatgpt', 'openai.com', 11, false)}
+          </span>
           &lt;30%
         </span>
       </span>
     ),
-    plainLabel: 'Randkleur van genoemde AI-iconen',
-    meaning: 'De kleur van de ring rond genoemde AI-iconen laat zien hoe sterk de prompt scoort: groen = sterk (in ≥60% van de gemeten AI\'s genoemd), oranje = matig (30–59%), rood = beperkt (<30%).'
+    plainLabel: 'Groene, oranje of rode ring bij Vermeld per AI',
+    meaning: 'Alleen AI\'s waarin jouw merk genoemd wordt krijgen een gekleurde ring (niet-genoemde AI\'s zijn grijs). Alle genoemde AI-bolletjes op dezelfde rij krijgen dezelfde kleur op basis van hoe sterk die hele prompt scoort: groen = sterk (genoemd in ≥60% van de gemeten AI\'s, bijv. 4–6 van 6), oranje = matig (30–59%, bijv. 2–3 van 6), rood = beperkt (<30%, bijv. 1 van 6).'
   },
   {
     badge: (
@@ -240,6 +249,31 @@ const GLOSSARY_SECTIONS = [
       {
         term: 'Opnieuw meten',
         desc: ' Vraagt live nieuwe antwoorden op bij alle 6 AI-zoekmachines. De actuele cijfers en verloopgrafiek worden bijgewerkt terwijl de oorspronkelijke 0-meting bewaard blijft.'
+      }
+    ]
+  },
+  {
+    category: 'Source tracker (bronnen & citaties)',
+    items: [
+      {
+        term: 'Source tracker',
+        desc: 'Overzicht van alle websites (domeinen) en specifieke webpagina\'s waar AI-zoekmachines in hun antwoorden naar verwijzen als bron, inclusief verdeling per AI, broncategorie en contenttype.'
+      },
+      {
+        term: 'Keer geciteerd & Aandeel (%)',
+        desc: 'Hoe vaak een domein als bron-URL in gemeten AI-antwoorden is aangehaald en welk percentage dat is van alle citaties. Eén AI-antwoord kan meerdere pagina\'s van hetzelfde domein tegelijk citeren (bijvoorbeeld meerdere overzichtspagina\'s op Werkspot).'
+      },
+      {
+        term: 'Geciteerd door',
+        desc: 'Laat met AI-iconen zien welke AI-zoekmachines (zoals ChatGPT, Gemini, AI Overviews, AI Mode, Perplexity en Claude) dit domein als bron hebben aangehaald.'
+      },
+      {
+        term: 'Jouw merk in antwoord (%)',
+        desc: 'In hoeveel van de unieke AI-antwoorden met deze bron jouw merk ook wordt genoemd (bijvoorbeeld 41% (7/17)). Let op: dit betekent niet automatisch dat jouw merk op die bronwebsite zelf staat — een AI kan bijvoorbeeld een overzicht of prijsindicatie van Werkspot citeren en in datzelfde antwoord jouw bedrijf aanbevelen op basis van je Google-reviews of eigen website. Klik op een domein om de detailpagina te openen en per prompt het volledige AI-antwoord te lezen.'
+      },
+      {
+        term: 'Aandeel eigen website & Broncategorieën',
+        desc: 'Welk deel van alle AI-citaties rechtstreeks naar jouw eigen domein verwijst versus externe bronnen zoals gidsen & reviewplatformen, concurrenten, redactionele sites of webshops. Categorieën worden automatisch herkend en zijn per domein aan te passen.'
       }
     ]
   }
@@ -1001,6 +1035,10 @@ export default function WalkthroughGuide({
                       desc: isKlant
                         ? 'In jouw klantomgeving kun je veilig alle prompts, AI-antwoorden, concurrenten, bronnen en rapportages bekijken en downloaden.'
                         : 'Bij het aanmaken van een klant of project kun je direct een uitnodigingsmail versturen zodat de klant zelf zijn wachtwoord instelt en alleen zijn eigen project ziet.'
+                    },
+                    {
+                      title: 'Source tracker: detailpagina per bron',
+                      desc: 'Klik in de Source tracker op een domein om de volledige detailpagina van die bron te openen, inclusief alle geciteerde URL\'s, bijbehorende prompts en de volledige AI-antwoorden waarin die bron is gebruikt.'
                     }
                   ].map((tip, idx, arr) => (
                     <div

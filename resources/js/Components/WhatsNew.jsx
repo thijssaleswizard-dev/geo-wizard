@@ -2,6 +2,20 @@ import React from 'react';
 
 const RELEASES = [
   {
+    version: 'v2.9',
+    date: '9 december 2026',
+    nieuw: [
+      'Source tracker: een nieuwe pagina in het menu die laat zien welke websites en pagina\'s ChatGPT, Gemini, AI Overviews, AI Mode, Perplexity en Claude als bron gebruiken in hun antwoorden.',
+      'Per bron zie je precies waar hij vandaan komt: welke AI hem citeert, via welke prompts, welke pagina\'s worden aangehaald, welke merken in die antwoorden genoemd worden en in hoeveel % van die antwoorden jouw merk ook genoemd wordt.',
+      'Overzicht van broncategorieën (o.a. eigen website, concurrenten, gidsen & reviewplatformen, social media, nieuws) en contenttypes (landingspagina, lijst/vergelijking, gids, reviews, bedrijfsprofiel).',
+      'Herkomst per AI-zoekmachine met de meest gebruikte domeinen per AI, plus filters op periode, AI-zoekmachine en zoekterm en een CSV-export.'
+    ],
+    verbeterd: [
+      'Categorieën worden automatisch herkend; medewerkers kunnen de categorie per domein handmatig aanpassen en met één schakelaar tussen eigen en automatische indeling wisselen.'
+    ],
+    opgelost: []
+  },
+  {
     version: 'v2.8',
     date: '9 december 2026',
     nieuw: [
