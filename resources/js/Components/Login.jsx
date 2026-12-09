@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { User, Lock, ArrowRight, ArrowLeft, Loader2, Building, Mail, Sparkles, Check, CheckCircle } from 'lucide-react';
+import {
+  User, Lock, ArrowRight, ArrowLeft, Loader2,
+  Building, Mail, Sparkles, Check, CheckCircle, Eye, EyeOff
+} from 'lucide-react';
 
 export default function Login({ onLogin, initialMode = 'login', initialStatus = '' }) {
   const [mode, setMode] = useState(initialMode === 'forgot' ? 'forgot' : (initialMode === 'register' ? 'register' : 'login'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [username, setUsername] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [selectedPackage, setSelectedPackage] = useState('pro');
@@ -19,7 +23,7 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     if (params.get('password_reset') === 'success') {
-      setStatusMsg('Uw wachtwoord is succesvol ingesteld. U kunt nu inloggen.');
+      setStatusMsg('Je wachtwoord is ingesteld. Je kunt nu inloggen.');
       if (params.get('email')) {
         setEmail(params.get('email'));
       }
@@ -42,7 +46,7 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
 
     if (isForgot) {
       if (!email.trim()) {
-        setError('Vul alstublieft uw e-mailadres in.');
+        setError('Vul je e-mailadres in.');
         return;
       }
       setLoading(true);
@@ -60,7 +64,7 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
           return;
         }
 
-        setStatusMsg(data.message || 'Als dit e-mailadres bekend is, ontvangt u binnen enkele minuten een herstellink.');
+        setStatusMsg(data.message || 'Als dit e-mailadres bekend is, ontvang je binnen enkele minuten een herstellink.');
         setLoading(false);
       } catch (err) {
         console.error('Forgot password network error:', err);
@@ -72,7 +76,7 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
 
     if (isRegister) {
       if (!email || !password || !username || !companyName) {
-        setError('Vul alstublieft alle velden in om te registreren.');
+        setError('Vul alle velden in om te registreren.');
         return;
       }
       setLoading(true);
@@ -107,7 +111,7 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
       }
     } else {
       if (!email || !password) {
-        setError('Vul alstublieft alle velden in om in te loggen.');
+        setError('Vul je e-mailadres en wachtwoord in om in te loggen.');
         return;
       }
       setLoading(true);
@@ -153,15 +157,15 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
   const packagesInfo = [
     {
       key: 'starter',
-      name: 'AI/GEO Starter pakket',
+      name: 'AI Starter',
       price: '195',
       setup: '750',
       features: [
-        'Nulmeting AI-zichtbaarheid',
-        'AI strategie',
+        '0-meting AI-zichtbaarheid',
+        'AI-strategie',
         'Monitoring 15 prompts',
         '1 paginaoptimalisatie p/m',
-        'AI Zichtbaarheidsrapport',
+        'AI-zichtbaarheidsrapport',
         '1 backlink p/m',
         'Max 1,5 uur support p/m',
         'Jaarlijkse evaluatie'
@@ -169,17 +173,17 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
     },
     {
       key: 'pro',
-      name: 'AI/GEO Pro pakket',
+      name: 'AI Pro',
       price: '350',
       setup: '750',
       features: [
-        'Nulmeting AI-zichtbaarheid',
-        'AI strategie',
+        '0-meting AI-zichtbaarheid',
+        'AI-strategie',
         'Monitoring 30 prompts',
         '1 paginaoptimalisatie p/m',
-        '1 FAQ sectie p/m',
+        '1 FAQ-sectie p/m',
         '1 post/pagina extra p/m',
-        'AI Zichtbaarheidsrapport',
+        'AI-zichtbaarheidsrapport',
         '2 backlinks p/m',
         'Max 4 uur support p/m',
         'Halfjaarlijkse evaluatie'
@@ -188,17 +192,17 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
     },
     {
       key: 'top',
-      name: 'AI/GEO Top pakket',
+      name: 'AI Enterprise',
       price: '700',
       setup: '750',
       features: [
-        'Nulmeting AI-zichtbaarheid',
-        'AI strategie',
+        '0-meting AI-zichtbaarheid',
+        'AI-strategie',
         'Monitoring 60 prompts',
         '2 paginaoptimalisaties p/m',
-        '2 FAQ secties p/m',
+        '2 FAQ-secties p/m',
         '2 posts/pagina\'s p/m',
-        'AI Zichtbaarheidsrapport',
+        'AI-zichtbaarheidsrapport',
         '4 backlinks p/m',
         'Max 8 uur support p/m',
         'Kwartaalevaluatie'
@@ -208,71 +212,76 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
 
   const headerTitle = isForgot
     ? 'Wachtwoord herstellen'
-    : (isRegister ? 'Start uw GEO Optimalisatie' : 'GEO-Wizard Portaal');
+    : (isRegister ? 'Start met GEO-Wizard' : 'Inloggen bij GEO-Wizard');
 
   const headerSubtitle = isForgot
-    ? 'Vul uw e-mailadres in en ontvang direct een link om een nieuw wachtwoord in te stellen.'
-    : (isRegister ? 'Kies een pakket en activeer uw account' : 'Beheer uw AI zoekmachine-vindbaarheid & GEO campagnes.');
+    ? 'Vul je e-mailadres in en ontvang direct een link om een nieuw wachtwoord in te stellen.'
+    : (isRegister
+      ? 'Kies een pakket en activeer jouw AI-zichtbaarheidsdashboard.'
+      : 'Bekijk hoe vaak AI-assistenten jouw merk noemen en aanbevelen.');
+
+  const inputBaseStyle = {
+    width: '100%',
+    height: '42px',
+    paddingLeft: '38px',
+    paddingRight: '14px',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #DAD8E5',
+    color: '#1C1B22',
+    borderRadius: '10px',
+    fontSize: '13.5px',
+    outline: 'none',
+    boxSizing: 'border-box',
+    transition: 'border-color 0.14s ease'
+  };
 
   return (
     <div style={{
       width: '100vw',
-      height: '100vh',
-      background: 'radial-gradient(circle at center, #1f143a 0%, #0b0717 100%)',
+      minHeight: '100vh',
+      backgroundColor: '#F6F6F9',
       display: 'flex',
+      flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: '40px 20px',
+      padding: '36px 20px',
       overflowY: 'auto',
-      boxSizing: 'border-box'
+      boxSizing: 'border-box',
+      gap: '20px'
     }}>
-
       <div className="fade-in" style={{
         width: '100%',
-        maxWidth: isRegister ? '1000px' : '440px',
-        backgroundColor: 'rgba(21, 15, 36, 0.75)',
-        backdropFilter: 'blur(20px)',
-        border: '1px solid rgba(167, 139, 250, 0.15)',
-        borderRadius: 'var(--border-radius-lg)',
-        padding: '40px 32px',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
+        maxWidth: isRegister ? '980px' : '430px',
+        backgroundColor: '#FFFFFF',
+        border: '1px solid #E6E5EE',
+        borderRadius: '14px',
+        padding: '36px 34px',
+        boxShadow: '0 2px 10px rgba(28, 27, 34, 0.03)',
         display: 'flex',
         flexDirection: 'column',
-        gap: '24px',
+        gap: '22px',
         boxSizing: 'border-box',
-        transition: 'max-width 0.4s ease-in-out'
+        transition: 'max-width 0.3s ease'
       }}>
-
-        {/* Logo and Header */}
+        {/* Official Logo & Heading */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', textAlign: 'center' }}>
-          <div style={{
-            width: '48px',
-            height: '48px',
-            background: 'var(--brand-accent-gradient)',
-            borderRadius: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'white',
-            fontWeight: 800,
-            fontSize: '28px',
-            fontFamily: "'Outfit', sans-serif",
-            boxShadow: '0 8px 16px rgba(124, 58, 237, 0.3)'
-          }}>
-            S
-          </div>
+          <img
+            src="/images/saleswizard-logo.png"
+            alt="SalesWizard"
+            style={{ height: '30px', width: 'auto', objectFit: 'contain', marginBottom: '6px' }}
+          />
 
-          <h2 style={{
-            color: 'white',
-            fontSize: '24px',
-            fontFamily: "'Outfit', sans-serif",
-            fontWeight: 800,
-            marginTop: '8px'
+          <h1 style={{
+            color: '#1C1B22',
+            fontSize: '22px',
+            fontWeight: 600,
+            letterSpacing: '-0.02em',
+            margin: 0
           }}>
             {headerTitle}
-          </h2>
+          </h1>
 
-          <p style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '13px', lineHeight: 1.5 }}>
+          <p style={{ color: '#5E5C6E', fontSize: '13.5px', lineHeight: 1.5, margin: 0 }}>
             {headerSubtitle}
           </p>
         </div>
@@ -280,18 +289,18 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
         {/* Success / Status alert */}
         {statusMsg && (
           <div style={{
-            backgroundColor: 'rgba(71, 202, 155, 0.14)',
-            border: '1px solid rgba(71, 202, 155, 0.35)',
-            borderRadius: 'var(--border-radius-sm)',
+            backgroundColor: '#EAF6F0',
+            border: '1px solid #BFE3D0',
+            borderRadius: '10px',
             padding: '12px 14px',
-            color: '#a7f3d0',
-            fontSize: '12.5px',
+            color: '#0B5E43',
+            fontSize: '13px',
             lineHeight: 1.5,
             display: 'flex',
             alignItems: 'flex-start',
-            gap: '8px'
+            gap: '9px'
           }}>
-            <CheckCircle size={16} style={{ color: '#47ca9b', flexShrink: 0, marginTop: '2px' }} />
+            <CheckCircle size={16} style={{ color: '#12805C', flexShrink: 0, marginTop: '2px' }} />
             <span>{statusMsg}</span>
           </div>
         )}
@@ -299,12 +308,13 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
         {/* Error alert */}
         {error && (
           <div style={{
-            backgroundColor: 'rgba(239, 68, 68, 0.15)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            borderRadius: 'var(--border-radius-sm)',
-            padding: '10px 14px',
-            color: '#fca5a5',
-            fontSize: '12px'
+            backgroundColor: '#FEF2F2',
+            border: '1px solid #FECACA',
+            borderRadius: '10px',
+            padding: '11px 14px',
+            color: '#B42318',
+            fontSize: '13px',
+            lineHeight: 1.45
           }}>
             {error}
           </div>
@@ -314,52 +324,44 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
         <form onSubmit={handleSubmit} style={{
           display: 'flex',
           flexDirection: isRegister ? 'row' : 'column',
-          gap: '32px',
+          gap: '28px',
           flexWrap: 'wrap'
         }}>
-
           {/* Form Fields */}
           <div style={{
-            flex: '1 1 350px',
+            flex: '1 1 340px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '16px'
+            gap: '15px'
           }}>
-
             {isRegister && (
               <>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255, 255, 255, 0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                    Bedrijfsnaam
+                  <label style={{ fontSize: '13px', fontWeight: 500, color: '#2B2A33' }}>
+                    Bedrijfsnaam of domein
                   </label>
                   <div style={{ position: 'relative' }}>
-                    <Building size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.4)' }} />
+                    <Building size={16} style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: '#7D7896' }} />
                     <input
                       type="text"
-                      placeholder="Uw Bedrijf B.V."
+                      placeholder="Jouw Bedrijf B.V."
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
                       disabled={loading}
                       required
-                      style={{
-                        width: '100%',
-                        paddingLeft: '38px',
-                        backgroundColor: 'rgba(0,0,0,0.2)',
-                        borderColor: 'rgba(255,255,255,0.1)',
-                        color: 'white',
-                        borderRadius: 'var(--border-radius-sm)',
-                        boxSizing: 'border-box'
-                      }}
+                      style={inputBaseStyle}
+                      onFocus={(e) => { e.currentTarget.style.borderColor = '#440099'; }}
+                      onBlur={(e) => { e.currentTarget.style.borderColor = '#DAD8E5'; }}
                     />
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255, 255, 255, 0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <label style={{ fontSize: '13px', fontWeight: 500, color: '#2B2A33' }}>
                     Contactpersoon
                   </label>
                   <div style={{ position: 'relative' }}>
-                    <User size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.4)' }} />
+                    <User size={16} style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: '#7D7896' }} />
                     <input
                       type="text"
                       placeholder="Voor- en achternaam"
@@ -367,15 +369,9 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
                       onChange={(e) => setUsername(e.target.value)}
                       disabled={loading}
                       required
-                      style={{
-                        width: '100%',
-                        paddingLeft: '38px',
-                        backgroundColor: 'rgba(0,0,0,0.2)',
-                        borderColor: 'rgba(255,255,255,0.1)',
-                        color: 'white',
-                        borderRadius: 'var(--border-radius-sm)',
-                        boxSizing: 'border-box'
-                      }}
+                      style={inputBaseStyle}
+                      onFocus={(e) => { e.currentTarget.style.borderColor = '#440099'; }}
+                      onBlur={(e) => { e.currentTarget.style.borderColor = '#DAD8E5'; }}
                     />
                   </div>
                 </div>
@@ -383,11 +379,11 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
             )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255, 255, 255, 0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#2B2A33' }}>
                 E-mailadres
               </label>
               <div style={{ position: 'relative' }}>
-                <Mail size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.4)' }} />
+                <Mail size={16} style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: '#7D7896' }} />
                 <input
                   type="email"
                   placeholder="naam@bedrijf.nl"
@@ -395,15 +391,9 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={loading}
                   required
-                  style={{
-                    width: '100%',
-                    paddingLeft: '38px',
-                    backgroundColor: 'rgba(0,0,0,0.2)',
-                    borderColor: 'rgba(255,255,255,0.1)',
-                    color: 'white',
-                    borderRadius: 'var(--border-radius-sm)',
-                    boxSizing: 'border-box'
-                  }}
+                  style={inputBaseStyle}
+                  onFocus={(e) => { e.currentTarget.style.borderColor = '#440099'; }}
+                  onBlur={(e) => { e.currentTarget.style.borderColor = '#DAD8E5'; }}
                 />
               </div>
             </div>
@@ -411,7 +401,7 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
             {!isForgot && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255, 255, 255, 0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <label style={{ fontSize: '13px', fontWeight: 500, color: '#2B2A33' }}>
                     Wachtwoord
                   </label>
                   {!isRegister && (
@@ -422,9 +412,9 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
                         background: 'none',
                         border: 'none',
                         padding: 0,
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        color: '#a78bfa',
+                        fontSize: '12.5px',
+                        fontWeight: 500,
+                        color: '#440099',
                         cursor: 'pointer'
                       }}
                     >
@@ -433,24 +423,38 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
                   )}
                 </div>
                 <div style={{ position: 'relative' }}>
-                  <Lock size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.4)' }} />
+                  <Lock size={16} style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: '#7D7896' }} />
                   <input
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={loading}
                     required
-                    style={{
-                      width: '100%',
-                      paddingLeft: '38px',
-                      backgroundColor: 'rgba(0,0,0,0.2)',
-                      borderColor: 'rgba(255,255,255,0.1)',
-                      color: 'white',
-                      borderRadius: 'var(--border-radius-sm)',
-                      boxSizing: 'border-box'
-                    }}
+                    style={{ ...inputBaseStyle, paddingRight: '40px' }}
+                    onFocus={(e) => { e.currentTarget.style.borderColor = '#440099'; }}
+                    onBlur={(e) => { e.currentTarget.style.borderColor = '#DAD8E5'; }}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    title={showPassword ? 'Wachtwoord verbergen' : 'Wachtwoord tonen'}
+                    style={{
+                      position: 'absolute',
+                      right: '10px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: '#6B6979',
+                      background: 'none',
+                      border: 'none',
+                      padding: '4px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
               </div>
             )}
@@ -459,25 +463,26 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
               type="submit"
               disabled={loading}
               style={{
-                marginTop: '12px',
-                backgroundColor: 'var(--brand-primary)',
-                color: 'white',
-                fontWeight: 700,
-                padding: '14px',
-                borderRadius: 'var(--border-radius-sm)',
+                marginTop: '6px',
+                height: '42px',
+                backgroundColor: '#440099',
+                color: '#FFFFFF',
+                fontWeight: 500,
+                padding: '0 18px',
+                borderRadius: '10px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '8px',
-                boxShadow: '0 4px 12px rgba(68, 0, 153, 0.3)',
                 cursor: loading ? 'not-allowed' : 'pointer',
-                opacity: loading ? 0.7 : 1,
+                opacity: loading ? 0.72 : 1,
                 border: 'none',
                 width: '100%',
-                fontSize: '14px'
+                fontSize: '14px',
+                transition: 'background-color 0.14s ease'
               }}
-              onMouseEnter={(e) => !loading && (e.currentTarget.style.backgroundColor = 'var(--brand-primary-hover)')}
-              onMouseLeave={(e) => !loading && (e.currentTarget.style.backgroundColor = 'var(--brand-primary)')}
+              onMouseEnter={(e) => { if (!loading) e.currentTarget.style.backgroundColor = '#36007A'; }}
+              onMouseLeave={(e) => { if (!loading) e.currentTarget.style.backgroundColor = '#440099'; }}
             >
               {loading ? (
                 <>
@@ -491,7 +496,7 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
                 </>
               ) : (
                 <>
-                  {isRegister ? 'Registreren & Betalen' : 'Inloggen'}
+                  {isRegister ? 'Registreren en betalen' : 'Inloggen'}
                   <ArrowRight size={16} />
                 </>
               )}
@@ -501,19 +506,19 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
           {/* Package Selector (Only shown in register mode) */}
           {isRegister && (
             <div style={{
-              flex: '1 1 500px',
+              flex: '1 1 480px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '16px'
+              gap: '12px'
             }}>
-              <label style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255, 255, 255, 0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Kies uw GEO optimalisatiepakket
+              <label style={{ fontSize: '13px', fontWeight: 500, color: '#2B2A33' }}>
+                Kies een GEO-pakket
               </label>
 
               <div style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '12px'
+                gap: '10px'
               }}>
                 {packagesInfo.map((p) => {
                   const isSelected = selectedPackage === p.key;
@@ -522,50 +527,51 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
                       key={p.key}
                       onClick={() => setSelectedPackage(p.key)}
                       style={{
-                        border: isSelected ? '2px solid #7c3aed' : '1px solid rgba(255,255,255,0.1)',
-                        backgroundColor: isSelected ? 'rgba(124, 58, 237, 0.1)' : 'rgba(0,0,0,0.2)',
-                        borderRadius: '8px',
-                        padding: '16px',
+                        border: isSelected ? '1.5px solid #440099' : '1px solid #E6E5EE',
+                        backgroundColor: isSelected ? '#FAF9FE' : '#FFFFFF',
+                        borderRadius: '12px',
+                        padding: '15px 16px',
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '8px',
-                        position: 'relative',
-                        transition: 'all 0.2s ease'
+                        transition: 'all 0.14s ease'
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <div style={{
                             width: '16px',
                             height: '16px',
                             borderRadius: '50%',
-                            border: isSelected ? '5px solid #7c3aed' : '2px solid rgba(255,255,255,0.3)',
-                            backgroundColor: 'white',
+                            border: isSelected ? '5px solid #440099' : '1.5px solid #C9C7D4',
+                            backgroundColor: '#FFFFFF',
+                            boxSizing: 'border-box',
                             flexShrink: 0
                           }} />
-                          <span style={{ fontWeight: 700, color: 'white', fontSize: '15px' }}>{p.name}</span>
+                          <span style={{ fontWeight: 600, color: '#1C1B22', fontSize: '14.5px' }}>{p.name}</span>
                           {p.popular && (
                             <span style={{
-                              backgroundColor: '#7c3aed',
-                              color: 'white',
-                              fontSize: '9px',
-                              fontWeight: 700,
+                              backgroundColor: '#F4F1FD',
+                              border: '1px solid #DCD7FA',
+                              color: '#440099',
+                              fontSize: '11px',
+                              fontWeight: 500,
                               padding: '2px 8px',
-                              borderRadius: '10px',
+                              borderRadius: '999px',
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '3px',
+                              gap: '4px',
                               flexShrink: 0
                             }}>
-                              <Sparkles size={10} />
-                              MEEST GEKOZEN
+                              <Sparkles size={11} />
+                              Meest gekozen
                             </span>
                           )}
                         </div>
                         <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                          <span style={{ fontSize: '18px', fontWeight: 800, color: 'white' }}>€ {p.price} p/m</span>
-                          <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)' }}>€ {p.setup} opstartkosten</div>
+                          <span style={{ fontSize: '16px', fontWeight: 600, color: '#1C1B22' }}>€ {p.price} / mnd</span>
+                          <div style={{ fontSize: '11px', color: '#6B6979' }}>€ {p.setup} opstartkosten</div>
                         </div>
                       </div>
 
@@ -573,19 +579,19 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
                         display: 'flex',
                         flexWrap: 'wrap',
                         gap: '6px 12px',
-                        marginTop: '4px',
-                        borderTop: '1px solid rgba(255,255,255,0.05)',
+                        marginTop: '2px',
+                        borderTop: '1px solid #EEEDF3',
                         paddingTop: '8px'
                       }}>
                         {p.features.slice(0, 4).map((f, idx) => (
-                          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'rgba(255,255,255,0.6)' }}>
-                            <Check size={12} style={{ color: '#47ca9b' }} />
+                          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', color: '#5E5C6E' }}>
+                            <Check size={12} style={{ color: '#12805C' }} />
                             {f}
                           </div>
                         ))}
                         {p.features.length > 4 && (
-                          <div style={{ fontSize: '11px', color: '#a78bfa', fontWeight: 600 }}>
-                            + {p.features.length - 4} meer services
+                          <div style={{ fontSize: '12px', color: '#440099', fontWeight: 500 }}>
+                            + {p.features.length - 4} meer
                           </div>
                         )}
                       </div>
@@ -595,16 +601,15 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
               </div>
             </div>
           )}
-
         </form>
 
         {/* Bottom navigation toggle */}
         <div style={{
           textAlign: 'center',
-          borderTop: '1px solid rgba(255,255,255,0.1)',
+          borderTop: '1px solid #EEEDF3',
           paddingTop: '16px',
           fontSize: '13px',
-          color: 'rgba(255,255,255,0.6)'
+          color: '#5E5C6E'
         }}>
           {isForgot ? (
             <button
@@ -613,8 +618,8 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
               style={{
                 background: 'none',
                 border: 'none',
-                color: '#a78bfa',
-                fontWeight: 700,
+                color: '#440099',
+                fontWeight: 500,
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -627,29 +632,33 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
             </button>
           ) : isRegister ? (
             <>
-              Heeft u al een account?{' '}
-              <span
+              Heb je al een account?{' '}
+              <button
+                type="button"
                 onClick={() => switchMode('login')}
-                style={{ color: '#a78bfa', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
+                style={{ background: 'none', border: 'none', padding: 0, color: '#440099', fontWeight: 500, cursor: 'pointer', fontSize: '13px' }}
               >
                 Log hier in
-              </span>
+              </button>
             </>
           ) : (
             <>
               Nog geen account?{' '}
-              <span
+              <button
+                type="button"
                 onClick={() => switchMode('register')}
-                style={{ color: '#a78bfa', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
+                style={{ background: 'none', border: 'none', padding: 0, color: '#440099', fontWeight: 500, cursor: 'pointer', fontSize: '13px' }}
               >
                 Registreer nu
-              </span>
+              </button>
             </>
           )}
         </div>
-
       </div>
 
+      <span style={{ fontSize: '12px', color: '#8C8A99' }}>
+        &copy; {new Date().getFullYear()} SalesWizard &middot; GEO-Wizard
+      </span>
     </div>
   );
 }

@@ -3,24 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $subject ?? 'Saleswizard GEO-Wizard' }}</title>
+    <title>{{ $subject ?? 'SalesWizard GEO-Wizard' }}</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #f4f5f7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f5f7; padding: 40px 16px;">
+<body style="margin: 0; padding: 0; background-color: #F6F6F9; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1C1B22;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #F6F6F9; padding: 40px 16px;">
         <tr>
             <td align="center">
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 560px; background-color: #ffffff; border-radius: 14px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.05);">
-                    <!-- Header -->
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 560px; background-color: #FFFFFF; border-radius: 14px; overflow: hidden; border: 1px solid #E6E5EE;">
+                    <!-- Clean Dashboard-style Header -->
                     <tr>
-                        <td style="background: linear-gradient(135deg, #1f143a 0%, #440099 100%); background-color: #440099; padding: 28px 32px; text-align: left;">
+                        <td style="background-color: #FFFFFF; border-bottom: 1px solid #EEEDF3; padding: 22px 32px; text-align: left;">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                                 <tr>
                                     <td style="vertical-align: middle;">
-                                        <span style="display: inline-block; width: 36px; height: 36px; line-height: 36px; text-align: center; background-color: rgba(255, 255, 255, 0.16); border-radius: 9px; color: #ffffff; font-weight: 800; font-size: 20px; margin-right: 10px;">S</span>
-                                        <span style="color: #ffffff; font-size: 19px; font-weight: 800; letter-spacing: -0.3px; vertical-align: middle;">GEO-Wizard</span>
+                                        <span style="display: inline-block; width: 32px; height: 32px; line-height: 32px; text-align: center; background-color: #440099; border-radius: 9px; color: #FFFFFF; font-weight: 600; font-size: 16px; margin-right: 10px; vertical-align: middle;">S</span>
+                                        <span style="color: #1C1B22; font-size: 17px; font-weight: 600; letter-spacing: -0.2px; vertical-align: middle;">GEO-Wizard</span>
                                     </td>
                                     <td align="right" style="vertical-align: middle;">
-                                        <span style="color: #c4b5fd; font-size: 12px; font-weight: 600;">Saleswizard B.V.</span>
+                                        <span style="color: #6B6979; font-size: 12.5px; font-weight: 500;">SalesWizard</span>
                                     </td>
                                 </tr>
                             </table>
@@ -29,36 +29,36 @@
 
                     <!-- Body -->
                     <tr>
-                        <td style="padding: 32px;">
+                        <td style="padding: 30px 32px;">
                             @if(!empty($badge))
                                 <div style="margin-bottom: 14px;">
-                                    <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; background-color: #f5f0ff; border: 1px solid #e4d9f7; color: #440099; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;">
+                                    <span style="display: inline-block; padding: 4px 11px; border-radius: 999px; background-color: #F4F1FD; border: 1px solid #DCD7FA; color: #440099; font-size: 12px; font-weight: 500;">
                                         {{ $badge }}
                                     </span>
                                 </div>
                             @endif
 
-                            <h1 style="margin: 0 0 14px 0; font-size: 21px; font-weight: 800; color: #0f172a; line-height: 1.3;">
+                            <h1 style="margin: 0 0 14px 0; font-size: 20px; font-weight: 600; color: #1C1B22; line-height: 1.3; letter-spacing: -0.2px;">
                                 {{ $heading ?? 'Welkom bij GEO-Wizard' }}
                             </h1>
 
-                            <p style="margin: 0 0 16px 0; font-size: 14.5px; line-height: 1.6; color: #334155;">
+                            <p style="margin: 0 0 14px 0; font-size: 14px; line-height: 1.6; color: #5E5C6E;">
                                 Beste {{ $recipientName ?? 'gebruiker' }},
                             </p>
 
                             @foreach(($introLines ?? []) as $line)
-                                <p style="margin: 0 0 14px 0; font-size: 14.5px; line-height: 1.6; color: #334155;">
+                                <p style="margin: 0 0 14px 0; font-size: 14px; line-height: 1.6; color: #5E5C6E;">
                                     {{ $line }}
                                 </p>
                             @endforeach
 
                             @if(!empty($details))
-                                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 18px 0; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
+                                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 18px 0; background-color: #FAFAFC; border: 1px solid #E6E5EE; border-radius: 10px;">
                                     <tr>
                                         <td style="padding: 14px 18px;">
                                             @foreach($details as $label => $value)
-                                                <div style="font-size: 13px; line-height: 1.7; color: #475569;">
-                                                    <strong style="color: #0f172a;">{{ $label }}:</strong> {{ $value }}
+                                                <div style="font-size: 13px; line-height: 1.75; color: #5E5C6E;">
+                                                    <strong style="color: #1C1B22; font-weight: 600;">{{ $label }}:</strong> {{ $value }}
                                                 </div>
                                             @endforeach
                                         </td>
@@ -68,10 +68,10 @@
 
                             <!-- CTA Button -->
                             @if(!empty($actionUrl) && !empty($actionText))
-                                <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 26px 0;">
+                                <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 24px 0;">
                                     <tr>
-                                        <td align="center" style="border-radius: 8px; background-color: #440099;">
-                                            <a href="{{ $actionUrl }}" target="_blank" style="display: inline-block; padding: 13px 26px; font-size: 14px; font-weight: 700; color: #ffffff; text-decoration: none; border-radius: 8px; background-color: #440099;">
+                                        <td align="center" style="border-radius: 10px; background-color: #440099;">
+                                            <a href="{{ $actionUrl }}" target="_blank" style="display: inline-block; padding: 12px 24px; font-size: 14px; font-weight: 500; color: #FFFFFF; text-decoration: none; border-radius: 10px; background-color: #440099;">
                                                 {{ $actionText }}
                                             </a>
                                         </td>
@@ -80,20 +80,20 @@
                             @endif
 
                             @foreach(($outroLines ?? []) as $line)
-                                <p style="margin: 0 0 12px 0; font-size: 13px; line-height: 1.6; color: #64748b;">
+                                <p style="margin: 0 0 12px 0; font-size: 13px; line-height: 1.6; color: #6B6979;">
                                     {{ $line }}
                                 </p>
                             @endforeach
 
-                            <p style="margin: 22px 0 0 0; font-size: 14px; line-height: 1.6; color: #334155;">
+                            <p style="margin: 22px 0 0 0; font-size: 14px; line-height: 1.6; color: #5E5C6E;">
                                 Met vriendelijke groet,<br>
-                                <strong style="color: #0f172a;">Team Saleswizard</strong>
+                                <strong style="color: #1C1B22; font-weight: 600;">Team SalesWizard</strong>
                             </p>
 
                             @if(!empty($actionUrl))
-                                <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 26px 0 16px 0;">
-                                <p style="margin: 0; font-size: 11.5px; line-height: 1.5; color: #94a3b8; word-break: break-all;">
-                                    Werkt de knop hierboven niet? Kopieer en plak dan deze link in uw browser:<br>
+                                <hr style="border: none; border-top: 1px solid #EEEDF3; margin: 24px 0 16px 0;">
+                                <p style="margin: 0; font-size: 11.5px; line-height: 1.55; color: #8C8A99; word-break: break-all;">
+                                    Werkt de knop hierboven niet? Kopieer en plak dan deze link in je browser:<br>
                                     <a href="{{ $actionUrl }}" style="color: #440099; text-decoration: underline;">{{ $actionUrl }}</a>
                                 </p>
                             @endif
@@ -102,9 +102,9 @@
 
                     <!-- Footer -->
                     <tr>
-                        <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 32px; text-align: center;">
-                            <p style="margin: 0; font-size: 11.5px; color: #94a3b8;">
-                                &copy; {{ date('Y') }} Saleswizard B.V. &middot; GEO-Wizard AI Zichtbaarheidsportaal
+                        <td style="background-color: #FAFAFC; border-top: 1px solid #EEEDF3; padding: 14px 32px; text-align: center;">
+                            <p style="margin: 0; font-size: 11.5px; color: #8C8A99;">
+                                &copy; {{ date('Y') }} SalesWizard &middot; GEO-Wizard AI-zichtbaarheidsdashboard
                             </p>
                         </td>
                     </tr>

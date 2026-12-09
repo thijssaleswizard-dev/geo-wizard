@@ -16,7 +16,7 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
     setError('');
 
     if (!email.trim()) {
-      setError('Vul uw e-mailadres in.');
+      setError('Vul je e-mailadres in.');
       return;
     }
     if (password.length < 6) {
@@ -50,7 +50,7 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
         return;
       }
 
-      setSuccessMsg(data.message || 'Uw wachtwoord is opgeslagen!');
+      setSuccessMsg(data.message || 'Je wachtwoord is opgeslagen.');
 
       if (data.autoLogin && data.user) {
         localStorage.setItem('geo_wizard_user', JSON.stringify(data.user));
@@ -77,29 +77,45 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
     }
   };
 
+  const inputBaseStyle = {
+    width: '100%',
+    height: '42px',
+    paddingLeft: '38px',
+    paddingRight: '14px',
+    backgroundColor: '#FFFFFF',
+    border: '1px solid #DAD8E5',
+    color: '#1C1B22',
+    borderRadius: '10px',
+    fontSize: '13.5px',
+    outline: 'none',
+    boxSizing: 'border-box',
+    transition: 'border-color 0.14s ease'
+  };
+
   return (
     <div style={{
       width: '100vw',
-      height: '100vh',
-      background: 'radial-gradient(circle at center, #1f143a 0%, #0b0717 100%)',
+      minHeight: '100vh',
+      backgroundColor: '#F6F6F9',
       display: 'flex',
+      flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: '40px 20px',
+      padding: '36px 20px',
       overflowY: 'auto',
-      boxSizing: 'border-box'
+      boxSizing: 'border-box',
+      gap: '20px'
     }}>
       <Head title={isInvite ? 'Wachtwoord instellen - GEO-Wizard' : 'Nieuw wachtwoord - GEO-Wizard'} />
 
       <div className="fade-in" style={{
         width: '100%',
-        maxWidth: '440px',
-        backgroundColor: 'rgba(21, 15, 36, 0.78)',
-        backdropFilter: 'blur(20px)',
-        border: '1px solid rgba(167, 139, 250, 0.15)',
-        borderRadius: 'var(--border-radius-lg)',
-        padding: '40px 32px',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
+        maxWidth: '430px',
+        backgroundColor: '#FFFFFF',
+        border: '1px solid #E6E5EE',
+        borderRadius: '14px',
+        padding: '36px 34px',
+        boxShadow: '0 2px 10px rgba(28, 27, 34, 0.03)',
         display: 'flex',
         flexDirection: 'column',
         gap: '22px',
@@ -107,104 +123,90 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
       }}>
         {/* Logo & Heading */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', textAlign: 'center' }}>
-          <div style={{
-            width: '48px',
-            height: '48px',
-            background: 'var(--brand-accent-gradient)',
-            borderRadius: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'white',
-            fontWeight: 800,
-            fontSize: '28px',
-            fontFamily: "'Outfit', sans-serif",
-            boxShadow: '0 8px 16px rgba(124, 58, 237, 0.3)'
-          }}>
-            S
-          </div>
+          <img
+            src="/images/saleswizard-logo.png"
+            alt="SalesWizard"
+            style={{ height: '30px', width: 'auto', objectFit: 'contain', marginBottom: '4px' }}
+          />
 
           {isInvite && (
             <span style={{
-              marginTop: '4px',
-              padding: '3px 10px',
+              padding: '3px 11px',
               borderRadius: '999px',
-              backgroundColor: 'rgba(124, 58, 237, 0.2)',
-              border: '1px solid rgba(167, 139, 250, 0.3)',
-              color: '#ddd6fe',
-              fontSize: '11px',
-              fontWeight: 700,
-              letterSpacing: '0.4px',
-              textTransform: 'uppercase'
+              backgroundColor: '#F4F1FD',
+              border: '1px solid #DCD7FA',
+              color: '#440099',
+              fontSize: '12px',
+              fontWeight: 500
             }}>
               Uitnodiging accepteren
             </span>
           )}
 
-          <h2 style={{
-            color: 'white',
-            fontSize: '23px',
-            fontFamily: "'Outfit', sans-serif",
-            fontWeight: 800,
-            marginTop: '4px'
+          <h1 style={{
+            color: '#1C1B22',
+            fontSize: '22px',
+            fontWeight: 600,
+            letterSpacing: '-0.02em',
+            margin: '2px 0 0 0'
           }}>
-            {isInvite ? 'Stel uw wachtwoord in' : 'Nieuw wachtwoord kiezen'}
-          </h2>
+            {isInvite ? 'Stel je wachtwoord in' : 'Nieuw wachtwoord kiezen'}
+          </h1>
 
-          <p style={{ color: 'rgba(255, 255, 255, 0.62)', fontSize: '13px', lineHeight: 1.5 }}>
+          <p style={{ color: '#5E5C6E', fontSize: '13.5px', lineHeight: 1.5, margin: 0 }}>
             {isInvite
-              ? 'Kies zelf een persoonlijk wachtwoord om uw Saleswizard GEO-Wizard account te activeren.'
-              : 'Voer hieronder een nieuw wachtwoord in voor uw GEO-Wizard account.'}
+              ? 'Kies een persoonlijk wachtwoord om jouw SalesWizard GEO-Wizard account te activeren.'
+              : 'Voer hieronder een nieuw wachtwoord in voor jouw GEO-Wizard account.'}
           </p>
         </div>
 
         {successMsg && (
           <div style={{
-            backgroundColor: 'rgba(71, 202, 155, 0.14)',
-            border: '1px solid rgba(71, 202, 155, 0.35)',
-            borderRadius: 'var(--border-radius-sm)',
+            backgroundColor: '#EAF6F0',
+            border: '1px solid #BFE3D0',
+            borderRadius: '10px',
             padding: '12px 14px',
-            color: '#a7f3d0',
-            fontSize: '12.5px',
+            color: '#0B5E43',
+            fontSize: '13px',
             lineHeight: 1.5,
             display: 'flex',
             alignItems: 'center',
             gap: '8px'
           }}>
-            <CheckCircle size={16} style={{ color: '#47ca9b', flexShrink: 0 }} />
-            <span>{successMsg} U wordt doorgestuurd...</span>
+            <CheckCircle size={16} style={{ color: '#12805C', flexShrink: 0 }} />
+            <span>{successMsg} Je wordt doorgestuurd...</span>
           </div>
         )}
 
         {error && (
           <div style={{
-            backgroundColor: 'rgba(239, 68, 68, 0.15)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            borderRadius: 'var(--border-radius-sm)',
+            backgroundColor: '#FEF2F2',
+            border: '1px solid #FECACA',
+            borderRadius: '10px',
             padding: '12px 14px',
-            color: '#fca5a5',
-            fontSize: '12.5px',
+            color: '#B42318',
+            fontSize: '13px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px'
+            gap: '6px'
           }}>
             <span>{error}</span>
             <a
               href="/?forgot=1"
-              style={{ color: '#ddd6fe', fontWeight: 700, textDecoration: 'underline', fontSize: '12px' }}
+              style={{ color: '#440099', fontWeight: 500, textDecoration: 'underline', fontSize: '12.5px' }}
             >
               Nieuwe herstellink aanvragen &rarr;
             </a>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <label style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255, 255, 255, 0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <label style={{ fontSize: '13px', fontWeight: 500, color: '#2B2A33' }}>
               E-mailadres
             </label>
             <div style={{ position: 'relative' }}>
-              <Mail size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.4)' }} />
+              <Mail size={16} style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: '#7D7896' }} />
               <input
                 type="email"
                 value={email}
@@ -212,25 +214,19 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
                 placeholder="naam@bedrijf.nl"
                 disabled={loading || Boolean(successMsg)}
                 required
-                style={{
-                  width: '100%',
-                  paddingLeft: '38px',
-                  backgroundColor: 'rgba(0,0,0,0.2)',
-                  borderColor: 'rgba(255,255,255,0.1)',
-                  color: 'white',
-                  borderRadius: 'var(--border-radius-sm)',
-                  boxSizing: 'border-box'
-                }}
+                style={inputBaseStyle}
+                onFocus={(e) => { e.currentTarget.style.borderColor = '#440099'; }}
+                onBlur={(e) => { e.currentTarget.style.borderColor = '#DAD8E5'; }}
               />
             </div>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <label style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255, 255, 255, 0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <label style={{ fontSize: '13px', fontWeight: 500, color: '#2B2A33' }}>
               Nieuw wachtwoord (min. 6 tekens)
             </label>
             <div style={{ position: 'relative' }}>
-              <Lock size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.4)' }} />
+              <Lock size={16} style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: '#7D7896' }} />
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
@@ -239,16 +235,9 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
                 disabled={loading || Boolean(successMsg)}
                 autoFocus
                 required
-                style={{
-                  width: '100%',
-                  paddingLeft: '38px',
-                  paddingRight: '40px',
-                  backgroundColor: 'rgba(0,0,0,0.2)',
-                  borderColor: 'rgba(255,255,255,0.1)',
-                  color: 'white',
-                  borderRadius: 'var(--border-radius-sm)',
-                  boxSizing: 'border-box'
-                }}
+                style={{ ...inputBaseStyle, paddingRight: '40px' }}
+                onFocus={(e) => { e.currentTarget.style.borderColor = '#440099'; }}
+                onBlur={(e) => { e.currentTarget.style.borderColor = '#DAD8E5'; }}
               />
               <button
                 type="button"
@@ -259,7 +248,7 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
                   right: '10px',
                   top: '50%',
                   transform: 'translateY(-50%)',
-                  color: 'rgba(255,255,255,0.5)',
+                  color: '#6B6979',
                   background: 'none',
                   border: 'none',
                   padding: '4px',
@@ -274,27 +263,21 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <label style={{ fontSize: '11px', fontWeight: 700, color: 'rgba(255, 255, 255, 0.7)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <label style={{ fontSize: '13px', fontWeight: 500, color: '#2B2A33' }}>
               Bevestig wachtwoord
             </label>
             <div style={{ position: 'relative' }}>
-              <Lock size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.4)' }} />
+              <Lock size={16} style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: '#7D7896' }} />
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={passwordConfirmation}
                 onChange={(e) => setPasswordConfirmation(e.target.value)}
-                placeholder="Herhaal uw wachtwoord"
+                placeholder="Herhaal je wachtwoord"
                 disabled={loading || Boolean(successMsg)}
                 required
-                style={{
-                  width: '100%',
-                  paddingLeft: '38px',
-                  backgroundColor: 'rgba(0,0,0,0.2)',
-                  borderColor: 'rgba(255,255,255,0.1)',
-                  color: 'white',
-                  borderRadius: 'var(--border-radius-sm)',
-                  boxSizing: 'border-box'
-                }}
+                style={inputBaseStyle}
+                onFocus={(e) => { e.currentTarget.style.borderColor = '#440099'; }}
+                onBlur={(e) => { e.currentTarget.style.borderColor = '#DAD8E5'; }}
               />
             </div>
           </div>
@@ -303,23 +286,26 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
             type="submit"
             disabled={loading || Boolean(successMsg)}
             style={{
-              marginTop: '8px',
-              backgroundColor: 'var(--brand-primary)',
-              color: 'white',
-              fontWeight: 700,
-              padding: '14px',
-              borderRadius: 'var(--border-radius-sm)',
+              marginTop: '6px',
+              height: '42px',
+              backgroundColor: '#440099',
+              color: '#FFFFFF',
+              fontWeight: 500,
+              padding: '0 18px',
+              borderRadius: '10px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '8px',
-              boxShadow: '0 4px 12px rgba(68, 0, 153, 0.3)',
               cursor: (loading || Boolean(successMsg)) ? 'not-allowed' : 'pointer',
-              opacity: (loading || Boolean(successMsg)) ? 0.7 : 1,
+              opacity: (loading || Boolean(successMsg)) ? 0.72 : 1,
               border: 'none',
               width: '100%',
-              fontSize: '14px'
+              fontSize: '14px',
+              transition: 'background-color 0.14s ease'
             }}
+            onMouseEnter={(e) => { if (!(loading || Boolean(successMsg))) e.currentTarget.style.backgroundColor = '#36007A'; }}
+            onMouseLeave={(e) => { if (!(loading || Boolean(successMsg))) e.currentTarget.style.backgroundColor = '#440099'; }}
           >
             {loading ? (
               <>
@@ -328,7 +314,7 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
               </>
             ) : (
               <>
-                {isInvite ? 'Wachtwoord opslaan & activeren' : 'Nieuw wachtwoord opslaan'}
+                {isInvite ? 'Wachtwoord opslaan en activeren' : 'Nieuw wachtwoord opslaan'}
                 <ArrowRight size={16} />
               </>
             )}
@@ -337,14 +323,14 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
 
         <div style={{
           textAlign: 'center',
-          borderTop: '1px solid rgba(255,255,255,0.1)',
+          borderTop: '1px solid #EEEDF3',
           paddingTop: '16px'
         }}>
           <a
             href="/"
             style={{
-              color: '#a78bfa',
-              fontWeight: 700,
+              color: '#440099',
+              fontWeight: 500,
               fontSize: '13px',
               textDecoration: 'none',
               display: 'inline-flex',
@@ -357,6 +343,10 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
           </a>
         </div>
       </div>
+
+      <span style={{ fontSize: '12px', color: '#8C8A99' }}>
+        &copy; {new Date().getFullYear()} SalesWizard &middot; GEO-Wizard
+      </span>
     </div>
   );
 }
