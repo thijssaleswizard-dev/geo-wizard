@@ -2,6 +2,25 @@ import React from 'react';
 
 const RELEASES = [
   {
+    version: 'v2.9.1',
+    date: '16 december 2026',
+    nieuw: [
+      'Wekelijkse Auto-sync per project: schakel per project met één simpele switch in dat alle actieve prompts en zoektermen automatisch 1× per week (elke 7 dagen) opnieuw worden gescrapet, met behoud van de 0-meting en historie.',
+      'Eigen pagina voor "Project bewerken": het aanpassen van een project (domein, pakket, klantlogin/uitnodigingsmail en Auto-sync) opent nu op een volledige, overzichtelijke pagina in plaats van in een popup-modal.',
+      'Volledige detailpagina per bron in de Source tracker: klik op een geciteerd domein om op een eigen pagina alle geciteerde URL\'s, bijbehorende prompts en de volledige AI-antwoorden met merkmarkering te bekijken.'
+    ],
+    verbeterd: [
+      'Duidelijkere Source tracker-tabel: de verwarrende kolom "Merken genoemd" en het categorie-schuifje zijn vervangen door "Geciteerd door" (AI-iconen) en "Jouw merk in antwoord" (bijv. 41% · 7/17).',
+      'Uniforme paarse grafiekstijl: de grafiek "Ontwikkeling over tijd" bij zowel Prompts en zoektermen als Brand rankings gebruikt nu dezelfde rustige SalesWizard-paarse weergave.',
+      'Overzichtelijker projectenoverzicht zonder contactpersoon, maar mét een direct klikbare websitelink (opent in een nieuw tabblad) en een ?-tooltip bij Auto-sync.',
+      'Uitgebreide uitleg over de Source tracker en de groene, oranje en rode AI-ringkleuren toegevoegd aan de inline legenda, Help & legenda en de downloadbare Begrippenlijst-PDF.',
+      'AI Prompt Research is voorlopig uit het menu gehaald voor een rustigere navigatie.'
+    ],
+    opgelost: [
+      'Dubbel pijltje bij de categorie-dropdown in de Source tracker opgelost.'
+    ]
+  },
+  {
     version: 'v2.9',
     date: '9 december 2026',
     nieuw: [

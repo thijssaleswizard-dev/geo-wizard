@@ -2,8 +2,80 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Plus, Search, X, Loader2, Trash2, Edit2, Activity, Terminal,
-  Sparkles, Users, Mail, Lock, Send, Check, ArrowLeft, ArrowRight, RefreshCw, ChevronDown
+  Sparkles, Users, Mail, Lock, Send, Check, ArrowLeft, ArrowRight, RefreshCw, ChevronDown, HelpCircle, ExternalLink
 } from 'lucide-react';
+
+const InfoTooltip = ({ title, text, extra = null, size = 13 }) => {
+  const [coords, setCoords] = useState(null);
+
+  const handleEnter = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const tooltipWidth = 276;
+    const preferBelow = rect.top < 140;
+    const left = Math.max(12, Math.min(window.innerWidth - tooltipWidth - 12, rect.left + rect.width / 2 - tooltipWidth / 2));
+    const top = preferBelow ? rect.bottom + 8 : rect.top - 8;
+    setCoords({ left, top, preferBelow, width: tooltipWidth });
+  };
+
+  return (
+    <span
+      onMouseEnter={handleEnter}
+      onMouseLeave={() => setCoords(null)}
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        cursor: 'help'
+      }}
+    >
+      <HelpCircle
+        size={size}
+        style={{
+          color: coords ? '#440099' : '#8C8A99',
+          flexShrink: 0,
+          transition: 'color 0.12s ease'
+        }}
+      />
+      {coords && typeof document !== 'undefined' && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            left: `${coords.left}px`,
+            top: `${coords.top}px`,
+            transform: coords.preferBelow ? 'none' : 'translateY(-100%)',
+            width: `${coords.width}px`,
+            backgroundColor: '#14002d',
+            color: '#ffffff',
+            padding: '10px 12px',
+            borderRadius: '8px',
+            boxShadow: '0 10px 25px rgba(20, 0, 45, 0.25)',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            zIndex: 99999,
+            pointerEvents: 'none',
+            fontWeight: 400,
+            lineHeight: 1.45,
+            fontSize: '12px'
+          }}
+        >
+          {title && (
+            <div style={{ fontWeight: 700, fontSize: '12px', color: '#47ca9b', marginBottom: '3px' }}>
+              {title}
+            </div>
+          )}
+          <div style={{ color: '#f1f5f9' }}>
+            {text}
+          </div>
+          {extra && (
+            <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px solid rgba(255, 255, 255, 0.12)', fontSize: '11.5px', color: '#cbd5e1' }}>
+              {extra}
+            </div>
+          )}
+        </div>,
+        document.body
+      )}
+    </span>
+  );
+};
 
 const MONTHS_NL_SHORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
@@ -779,6 +851,11 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                           <span style={{ fontSize: '15px', fontWeight: 600, color: '#1C1B22' }}>
                             Automatische wekelijkse sync (Auto-sync)
                           </span>
+                          <InfoTooltip
+                            size={14}
+                            title="Wekelijkse Auto-sync (1× per week)"
+                            text="Scraped alle actieve prompts en niet-gearchiveerde zoektermen van dit project automatisch elke 7 dagen in alle AI-zoekmachines. De 0-meting en opgebouwde historie blijven behouden. Let op: elke automatische scan verbruikt API-tegoed."
+                          />
                           <span style={{
                             fontSize: '11px',
                             fontWeight: 600,
@@ -1209,7 +1286,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#8C8A99' }} />
           <input
             type="text"
-            placeholder="Filter projecten op domein of klantnaam..."
+            placeholder="Filter projecten op domein..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
@@ -1275,9 +1352,29 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                     <span style={{ fontSize: '14.5px', fontWeight: 600, color: '#1C1B22' }}>
                       {client.company}
                     </span>
-                    <span style={{ fontSize: '12.5px', color: '#5E5C6E' }}>
-                      {client.name ? `${client.name} · ${domain}` : domain}
-                    </span>
+                    <a
+                      href={`https://${domain}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      title={`Open https://${domain} in een nieuw tabblad`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        alignSelf: 'flex-start',
+                        fontSize: '12.5px',
+                        color: '#440099',
+                        fontWeight: 500,
+                        textDecoration: 'none',
+                        padding: '1px 0'
+                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
+                    >
+                      <span>https://{domain}</span>
+                      <ExternalLink size={12} />
+                    </a>
                   </div>
                 </div>
 
@@ -1301,11 +1398,10 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      title={client.auto_sync ? 'Wekelijkse auto-sync staat aan (klik om uit te zetten)' : 'Zet wekelijkse auto-sync (1× per week) aan'}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '7px',
+                        gap: '6px',
                         padding: '4px 9px',
                         borderRadius: '999px',
                         backgroundColor: client.auto_sync ? '#FAF9FE' : '#F6F6F9',
@@ -1315,6 +1411,18 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                       <span style={{ fontSize: '11.5px', fontWeight: 500, color: client.auto_sync ? '#440099' : '#6B6979', userSelect: 'none' }}>
                         Auto-sync
                       </span>
+                      <InfoTooltip
+                        size={12.5}
+                        title="Wekelijkse Auto-sync (1× per week)"
+                        text="Wanneer ingeschakeld worden alle actieve prompts en zoektermen van dit project automatisch 1× per week (elke 7 dagen) opnieuw gescrapet, met behoud van de 0-meting en historie."
+                        extra={client.auto_sync
+                          ? `Status: Actief · Volgende scan: ${(() => {
+                            const nd = client.next_auto_sync_at ? new Date(client.next_auto_sync_at) : null;
+                            if (nd && !Number.isNaN(nd.getTime()) && nd.getTime() <= Date.now()) return 'binnen 1 uur';
+                            return formatDutchDateTime(client.next_auto_sync_at) || '7 dagen na laatste meting';
+                          })()}`
+                          : 'Status: Uitgeschakeld (alleen handmatig meten)'}
+                      />
                       <ToggleSwitch
                         size="sm"
                         checked={Boolean(client.auto_sync)}
@@ -1617,8 +1725,13 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                     border: createAutoSync ? '1px solid #DCD7FA' : '1px solid #E2E8F0'
                   }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#1C1B22' }}>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#1C1B22', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                         Wekelijkse auto-sync (1× per week)
+                        <InfoTooltip
+                          size={13}
+                          title="Wekelijkse Auto-sync (1× per week)"
+                          text="Scraped alle actieve prompts en zoektermen van dit project automatisch elke 7 dagen in alle AI-zoekmachines (0-meting en historie blijven behouden)."
+                        />
                       </span>
                       <span style={{ fontSize: '11px', color: '#64748B' }}>
                         Scraped dit project automatisch elke 7 dagen.

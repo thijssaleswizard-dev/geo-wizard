@@ -70,7 +70,7 @@ export default function Sidebar({
   const generalItems = isStaff
     ? [
       { id: 'llm_costs', label: 'DataForSEO kosten', icon: Coins },
-      { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.9' }
+      { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.9.1' }
     ]
     : [];
 
@@ -390,7 +390,7 @@ export default function Sidebar({
               { id: 'client_admin', label: 'Projecten', icon: LayoutDashboard },
               { id: 'users', label: 'Gebruikers en toegang', icon: Users },
               { id: 'llm_costs', label: 'DataForSEO kosten', icon: Coins },
-              { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.9' }
+              { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.9.1' }
             ].map(nav => renderNavItem(nav))}
           </div>
         ) : (
