@@ -1,6 +1,61 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Search, X, Loader2, Trash2, Edit2, Activity, Terminal, Sparkles, Users, Mail, Lock, Send, Check } from 'lucide-react';
+import {
+  Plus, Search, X, Loader2, Trash2, Edit2, Activity, Terminal,
+  Sparkles, Users, Mail, Lock, Send, Check, ArrowLeft, ArrowRight, RefreshCw, ChevronDown
+} from 'lucide-react';
+
+const MONTHS_NL_SHORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+const formatDutchDateTime = (iso) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return `${d.getDate()} ${MONTHS_NL_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+};
+
+const ToggleSwitch = ({ checked, onChange, disabled = false, size = 'md' }) => {
+  const w = size === 'sm' ? 34 : 42;
+  const h = size === 'sm' ? 19 : 24;
+  const knob = size === 'sm' ? 15 : 18;
+  const pad = size === 'sm' ? 2 : 3;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={Boolean(checked)}
+      disabled={disabled}
+      onClick={onChange}
+      style={{
+        width: `${w}px`,
+        height: `${h}px`,
+        borderRadius: '999px',
+        border: 'none',
+        padding: 0,
+        backgroundColor: checked ? '#440099' : '#DAD8E5',
+        position: 'relative',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.6 : 1,
+        transition: 'background-color 0.16s ease',
+        flexShrink: 0
+      }}
+    >
+      <span
+        style={{
+          position: 'absolute',
+          top: `${pad}px`,
+          left: checked ? `${w - knob - pad}px` : `${pad}px`,
+          width: `${knob}px`,
+          height: `${knob}px`,
+          borderRadius: '50%',
+          backgroundColor: '#FFFFFF',
+          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.18)',
+          transition: 'left 0.16s ease'
+        }}
+      />
+    </button>
+  );
+};
 
 const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size = 20, style = {} }) => {
   const [error, setError] = React.useState(false);
@@ -60,6 +115,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
   const [password, setPassword] = useState('');
   const [passwordMode, setPasswordMode] = useState('invite'); // 'invite' | 'manual' | 'none'
   const [subscription, setSubscription] = useState('AI Pro');
+  const [createAutoSync, setCreateAutoSync] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [step, setStep] = useState(1);
@@ -77,6 +133,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     setPassword('');
     setPasswordMode('invite');
     setSubscription('AI Pro');
+    setCreateAutoSync(false);
     setKeywordInput('');
     setGenerateAiPrompts(true);
     setCustomPromptsInput('');
@@ -97,6 +154,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     setPassword('');
     setPasswordMode('invite');
     setSubscription('AI Pro');
+    setCreateAutoSync(false);
     setKeywordInput('');
     setGenerateAiPrompts(true);
     setCustomPromptsInput('');
@@ -108,8 +166,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     setRecommending(false);
   };
 
-  // Edit Client Modal state
-  const [showEditModal, setShowEditModal] = useState(false);
+  // Full-page Edit Client state
   const [editClient, setEditClient] = useState(null);
   const [editCompany, setEditCompany] = useState('');
   const [editName, setEditName] = useState('');
@@ -117,6 +174,8 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
   const [editPassword, setEditPassword] = useState('');
   const [editPasswordMode, setEditPasswordMode] = useState('keep'); // 'keep' | 'invite' | 'manual'
   const [editSubscription, setEditSubscription] = useState('AI Pro');
+  const [editAutoSync, setEditAutoSync] = useState(false);
+  const [togglingSyncId, setTogglingSyncId] = useState(null);
 
   const getMaxKeywordsForPlan = (sub) => {
     const s = String(sub || 'AI Pro').toLowerCase();
@@ -219,6 +278,10 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
       });
       const data = await response.json();
       if (response.ok && data.success) {
+        if (editClient && editClient.company.toLowerCase() === projectToDelete.toLowerCase()) {
+          setEditClient(null);
+          setError('');
+        }
         if (onDeleteClient) {
           onDeleteClient(projectToDelete);
         }
@@ -232,6 +295,12 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     }
   };
 
+  const closeEditPage = useCallback(() => {
+    setEditClient(null);
+    setError('');
+    setLoading(false);
+  }, []);
+
   const handleEditClientClick = (client) => {
     setEditClient(client);
     setEditCompany(client.company || '');
@@ -241,8 +310,64 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     setEditPasswordMode('keep');
     const normalizedSub = client.subscription === 'AI Lite' ? 'AI Starter' : (client.subscription || 'AI Pro');
     setEditSubscription(normalizedSub);
+    setEditAutoSync(Boolean(client.auto_sync));
     setError('');
-    setShowEditModal(true);
+    const mc = document.querySelector('.main-content');
+    if (mc) mc.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
+  };
+
+  useEffect(() => {
+    if (!editClient) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !projectToDelete) {
+        closeEditPage();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editClient, projectToDelete, closeEditPage]);
+
+  const handleQuickToggleAutoSync = async (client, e) => {
+    if (e) e.stopPropagation();
+    if (!client?.id || togglingSyncId === client.id) return;
+    const nextVal = !client.auto_sync;
+    setTogglingSyncId(client.id);
+    try {
+      const response = await fetch(`/api/projects/${client.id}/auto-sync`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          auto_sync: nextVal,
+          userId: currentUser?.id,
+          role: currentUser?.role || 'medewerker'
+        })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        alert(data.error || 'Kon auto-sync niet bijwerken.');
+        return;
+      }
+      if (onUpdateClient) {
+        onUpdateClient(data.client, client.company);
+      }
+      if (editClient && editClient.id === client.id) {
+        setEditClient((prev) => (prev ? { ...prev, ...data.client } : prev));
+        setEditAutoSync(Boolean(data.client.auto_sync));
+      }
+      setNoticeBanner({
+        type: 'success',
+        text: nextVal
+          ? `Wekelijkse auto-sync ingeschakeld voor ${client.company}.`
+          : `Wekelijkse auto-sync uitgeschakeld voor ${client.company}.`
+      });
+      setTimeout(() => setNoticeBanner(null), 4500);
+    } catch (err) {
+      console.error('Error toggling auto-sync:', err);
+      alert('Kan geen verbinding maken met de server.');
+    } finally {
+      setTogglingSyncId(null);
+    }
   };
 
   const handleEditClientSubmit = async (e) => {
@@ -281,9 +406,11 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           name: editName,
           email: editEmail,
           subscription: editSubscription,
+          auto_sync: editAutoSync,
           password: editPasswordMode === 'manual' ? editPassword : '',
           send_invite: editPasswordMode === 'invite',
-          userId: currentUser?.id
+          userId: currentUser?.id,
+          role: currentUser?.role || 'medewerker'
         })
       });
 
@@ -303,13 +430,14 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
         if (data.invite_error) {
           setNoticeBanner({ type: 'warning', text: data.invite_error });
         } else {
-          setNoticeBanner({ type: 'success', text: `Uitnodigingsmail verstuurd naar ${editEmail}.` });
+          setNoticeBanner({ type: 'success', text: `Project opgeslagen en uitnodigingsmail verstuurd naar ${editEmail}.` });
         }
-        setTimeout(() => setNoticeBanner(null), 6500);
+      } else {
+        setNoticeBanner({ type: 'success', text: `Wijzigingen voor ${data.client?.company || cleanedCompany} zijn opgeslagen.` });
       }
+      setTimeout(() => setNoticeBanner(null), 5500);
 
       setLoading(false);
-      setShowEditModal(false);
       setEditClient(null);
     } catch (err) {
       console.error('Error editing client:', err);
@@ -398,6 +526,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           password: passwordMode === 'manual' ? password : '',
           send_invite: passwordMode === 'invite',
           subscription,
+          auto_sync: createAutoSync,
           keywords: keywordInput,
           generate_ai_prompts: generateAiPrompts,
           custom_prompts: customPromptsPayload,
@@ -427,6 +556,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
       setPassword('');
       setPasswordMode('invite');
       setSubscription('AI Pro');
+      setCreateAutoSync(false);
       setKeywordInput('');
       setGenerateAiPrompts(true);
       setCustomPromptsInput('');
@@ -465,7 +595,502 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
       boxSizing: 'border-box'
     }}>
       <div style={{ width: '100%', maxWidth: '860px', display: 'flex', flexDirection: 'column', gap: '22px' }}>
+        {editClient ? (() => {
+          const liveEditClient = clients.find((c) => c.id === editClient.id) || editClient;
+          const previewDomain = (editCompany || liveEditClient.company || '').toLowerCase().includes('.')
+            ? (editCompany || liveEditClient.company).toLowerCase()
+            : `${(editCompany || liveEditClient.company || 'project').toLowerCase()}.nl`;
+          const pCount = liveEditClient.promptsCount ?? liveEditClient.prompts_count ?? 0;
+          const kwCount = liveEditClient.keywordsCount ?? liveEditClient.keywords_count ?? 0;
+          const lastMeasuredLabel = formatDutchDateTime(liveEditClient.last_measured_at);
+          const lastAutoLabel = formatDutchDateTime(liveEditClient.last_auto_synced_at);
+          const nextAutoDate = liveEditClient.next_auto_sync_at ? new Date(liveEditClient.next_auto_sync_at) : null;
+          const nextAutoIsDue = nextAutoDate && !Number.isNaN(nextAutoDate.getTime()) && nextAutoDate.getTime() <= Date.now();
+          const nextAutoLabel = nextAutoIsDue
+            ? 'Binnen 1 uur (eerstvolgende scheduler-run)'
+            : (formatDutchDateTime(liveEditClient.next_auto_sync_at) || '7 dagen na de laatste meting');
 
+          const inputStyle = {
+            width: '100%',
+            height: '40px',
+            padding: '0 13px',
+            borderRadius: '10px',
+            border: '1px solid #DAD8E5',
+            fontSize: '13.5px',
+            backgroundColor: '#FFFFFF',
+            color: '#1C1B22',
+            outline: 'none',
+            boxSizing: 'border-box'
+          };
+
+          const labelStyle = {
+            display: 'block',
+            fontSize: '12.5px',
+            fontWeight: 500,
+            color: '#2B2A33',
+            marginBottom: '6px'
+          };
+
+          return (
+            <>
+              {/* Top navigation bar */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                <button
+                  type="button"
+                  onClick={closeEditPage}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    color: '#2B2A33',
+                    border: '1px solid #DAD8E5',
+                    borderRadius: '10px',
+                    padding: '8px 14px',
+                    fontSize: '13px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <ArrowLeft size={15} style={{ color: '#440099' }} />
+                  Terug naar projecten
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectClient(liveEditClient.company)}
+                  style={{
+                    backgroundColor: '#F4F1FD',
+                    color: '#440099',
+                    border: '1px solid #DCD7FA',
+                    borderRadius: '10px',
+                    padding: '8px 14px',
+                    fontSize: '13px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  Open project dashboard
+                  <ArrowRight size={14} />
+                </button>
+              </div>
+
+              {/* Project header card */}
+              <div style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #E6E5EE',
+                borderRadius: '12px',
+                padding: '22px 24px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '16px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                  <div style={{
+                    width: '48px',
+                    height: '48px',
+                    borderRadius: '12px',
+                    backgroundColor: '#F6F6F9',
+                    border: '1px solid #E6E5EE',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}>
+                    <FaviconImage
+                      domain={previewDomain}
+                      fallbackLabel={editCompany || liveEditClient.company}
+                      fallbackBg="#F4F1FD"
+                      fallbackColor="#440099"
+                      size={28}
+                    />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <h1 style={{ margin: 0, fontSize: '23px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em' }}>
+                      Project bewerken — {liveEditClient.company}
+                    </h1>
+                    <p style={{ margin: '4px 0 0 0', fontSize: '13.5px', color: '#5E5C6E' }}>
+                      Beheer domein, klanttoegang, pakket en automatische wekelijkse metingen.
+                    </p>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    padding: '4px 11px',
+                    borderRadius: '999px',
+                    backgroundColor: '#F4F1FD',
+                    color: '#440099',
+                    border: '1px solid #DCD7FA'
+                  }}>
+                    {editSubscription}
+                  </span>
+                  <span style={{
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    padding: '4px 11px',
+                    borderRadius: '999px',
+                    backgroundColor: '#F6F6F9',
+                    color: '#5E5C6E',
+                    border: '1px solid #E6E5EE'
+                  }}>
+                    {pCount} {pCount === 1 ? 'prompt' : 'prompts'}{kwCount > 0 ? ` · ${kwCount} ${kwCount === 1 ? 'zoekterm' : 'zoektermen'}` : ''}
+                  </span>
+                </div>
+              </div>
+
+              <form onSubmit={handleEditClientSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                {/* Card 1: Weekly Auto-Sync */}
+                <div style={{
+                  backgroundColor: '#FFFFFF',
+                  border: editAutoSync ? '1px solid #DCD7FA' : '1px solid #E6E5EE',
+                  borderRadius: '12px',
+                  padding: '20px 24px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '14px'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '18px' }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', minWidth: 0 }}>
+                      <div style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '10px',
+                        backgroundColor: editAutoSync ? '#F4F1FD' : '#F6F6F9',
+                        border: editAutoSync ? '1px solid #DCD7FA' : '1px solid #E6E5EE',
+                        color: editAutoSync ? '#440099' : '#6B6979',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        marginTop: '2px'
+                      }}>
+                        <RefreshCw size={17} />
+                      </div>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '15px', fontWeight: 600, color: '#1C1B22' }}>
+                            Automatische wekelijkse sync (Auto-sync)
+                          </span>
+                          <span style={{
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            backgroundColor: editAutoSync ? '#EAF6F0' : '#F6F6F9',
+                            border: editAutoSync ? '1px solid #BFE3D0' : '1px solid #E6E5EE',
+                            color: editAutoSync ? '#0B5E43' : '#6B6979'
+                          }}>
+                            {editAutoSync ? '1× per week actief' : 'Uitgeschakeld'}
+                          </span>
+                        </div>
+                        <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#5E5C6E', lineHeight: 1.5 }}>
+                          Wanneer deze schakelaar aanstaat, worden alle actieve prompts en zoektermen van dit project automatisch 1× per week opnieuw gescrapet (met behoud van de 0-meting en historie).
+                        </p>
+                      </div>
+                    </div>
+
+                    <ToggleSwitch
+                      checked={editAutoSync}
+                      onChange={() => setEditAutoSync((v) => !v)}
+                      disabled={loading}
+                    />
+                  </div>
+
+                  {editAutoSync && (
+                    <div style={{
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      backgroundColor: '#FAF9FE',
+                      border: '1px solid #EEEDF3',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '18px',
+                      fontSize: '12.5px',
+                      color: '#5E5C6E'
+                    }}>
+                      <span>
+                        Laatste meting: <strong style={{ color: '#1C1B22', fontWeight: 500 }}>{lastMeasuredLabel || 'Nog geen meting'}</strong>
+                      </span>
+                      {lastAutoLabel && (
+                        <span>
+                          Laatste auto-sync: <strong style={{ color: '#1C1B22', fontWeight: 500 }}>{lastAutoLabel}</strong>
+                        </span>
+                      )}
+                      <span>
+                        Volgende automatische scan: <strong style={{ color: '#440099', fontWeight: 500 }}>{liveEditClient.auto_sync ? nextAutoLabel : '7 dagen na de laatste meting (na opslaan)'}</strong>
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Card 2: Project & Client Details */}
+                <div style={{
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E6E5EE',
+                  borderRadius: '12px',
+                  padding: '22px 24px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '18px'
+                }}>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: '15.5px', fontWeight: 600, color: '#1C1B22' }}>
+                      Project- &amp; klantgegevens
+                    </h2>
+                    <p style={{ margin: '3px 0 0 0', fontSize: '12.5px', color: '#6B6979' }}>
+                      Het domein waarvoor AI-zichtbaarheid wordt gemeten en de bijbehorende contactgegevens.
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
+                    <div>
+                      <label style={labelStyle}>Projectnaam / websitedomein</label>
+                      <input
+                        type="text"
+                        required
+                        value={editCompany}
+                        onChange={(e) => setEditCompany(e.target.value)}
+                        placeholder="Bijv. vitagroen.nl"
+                        style={inputStyle}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={labelStyle}>Abonnement &amp; bundel</label>
+                      <div style={{ position: 'relative' }}>
+                        <select
+                          value={editSubscription}
+                          onChange={(e) => setEditSubscription(e.target.value)}
+                          style={{
+                            ...inputStyle,
+                            appearance: 'none',
+                            WebkitAppearance: 'none',
+                            MozAppearance: 'none',
+                            backgroundImage: 'none',
+                            paddingRight: '34px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <option value="AI Starter">AI Starter (15 prompts standaard)</option>
+                          <option value="AI Pro">AI Pro (30 prompts standaard)</option>
+                          <option value="AI Enterprise">AI Enterprise (60 prompts standaard)</option>
+                        </select>
+                        <ChevronDown size={15} style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: '#6B6979', pointerEvents: 'none' }} />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={labelStyle}>Naam contactpersoon</label>
+                      <input
+                        type="text"
+                        required
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        placeholder="Bijv. Jan de Vries"
+                        style={inputStyle}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={labelStyle}>E-mailadres (klantlogin)</label>
+                      <input
+                        type="email"
+                        required
+                        value={editEmail}
+                        onChange={(e) => setEditEmail(e.target.value)}
+                        placeholder="Bijv. jan@bedrijf.nl"
+                        style={inputStyle}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Card 3: Client Login & Password */}
+                <div style={{
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E6E5EE',
+                  borderRadius: '12px',
+                  padding: '22px 24px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '14px'
+                }}>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: '15.5px', fontWeight: 600, color: '#1C1B22' }}>
+                      Klantlogin &amp; wachtwoord
+                    </h2>
+                    <p style={{ margin: '3px 0 0 0', fontSize: '12.5px', color: '#6B6979' }}>
+                      Bepaal of het huidige wachtwoord behouden blijft, of dat de klant een nieuwe uitnodiging ontvangt.
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+                    {[
+                      { id: 'keep', label: 'Ongewijzigd laten', sub: 'Huidig wachtwoord behouden' },
+                      { id: 'invite', label: 'Uitnodigingsmail sturen', sub: 'Klant stelt zelf wachtwoord in' },
+                      { id: 'manual', label: 'Zelf wachtwoord invullen', sub: 'Direct nieuw wachtwoord zetten' }
+                    ].map((opt) => {
+                      const active = editPasswordMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => { setEditPasswordMode(opt.id); if (opt.id !== 'manual') setEditPassword(''); }}
+                          style={{
+                            padding: '12px 14px',
+                            borderRadius: '10px',
+                            border: active ? '1.5px solid #440099' : '1px solid #DAD8E5',
+                            backgroundColor: active ? '#FAF9FE' : '#FFFFFF',
+                            textAlign: 'left',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <div style={{ fontSize: '13px', fontWeight: 600, color: active ? '#440099' : '#1C1B22', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span>{opt.label}</span>
+                            {active && <Check size={14} color="#440099" />}
+                          </div>
+                          <div style={{ fontSize: '12px', color: '#6B6979', marginTop: '3px' }}>{opt.sub}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {editPasswordMode === 'invite' && (
+                    <div style={{
+                      padding: '11px 14px',
+                      borderRadius: '10px',
+                      backgroundColor: '#F4F1FD',
+                      border: '1px solid #DCD7FA',
+                      color: '#440099',
+                      fontSize: '12.5px',
+                      lineHeight: 1.45,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px'
+                    }}>
+                      <Send size={14} style={{ flexShrink: 0 }} />
+                      <span>Bij opslaan ontvangt <strong>{editEmail || 'de klant'}</strong> een uitnodigingsmail om zelf een wachtwoord in te stellen.</span>
+                    </div>
+                  )}
+
+                  {editPasswordMode === 'manual' && (
+                    <div style={{ maxWidth: '400px' }}>
+                      <label style={labelStyle}>Nieuw wachtwoord</label>
+                      <input
+                        type="password"
+                        required
+                        value={editPassword}
+                        onChange={(e) => setEditPassword(e.target.value)}
+                        placeholder="Kies een nieuw wachtwoord (min. 6 tekens)"
+                        style={inputStyle}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {error && (
+                  <div style={{
+                    padding: '12px 16px',
+                    borderRadius: '10px',
+                    backgroundColor: '#FEF2F2',
+                    border: '1px solid #FECACA',
+                    color: '#B42318',
+                    fontSize: '13px',
+                    fontWeight: 500
+                  }}>
+                    {error}
+                  </div>
+                )}
+
+                {/* Bottom Action Bar */}
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                  paddingTop: '4px'
+                }}>
+                  <button
+                    type="button"
+                    onClick={() => setProjectToDelete(liveEditClient.company)}
+                    style={{
+                      backgroundColor: '#FFFFFF',
+                      color: '#B42318',
+                      border: '1px solid #FECACA',
+                      borderRadius: '10px',
+                      padding: '9px 15px',
+                      fontSize: '13px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    Project verwijderen
+                  </button>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <button
+                      type="button"
+                      onClick={closeEditPage}
+                      disabled={loading}
+                      style={{
+                        backgroundColor: '#FFFFFF',
+                        color: '#2B2A33',
+                        border: '1px solid #DAD8E5',
+                        borderRadius: '10px',
+                        padding: '10px 18px',
+                        fontSize: '13.5px',
+                        fontWeight: 500,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Annuleren
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      style={{
+                        backgroundColor: '#440099',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        borderRadius: '10px',
+                        padding: '10px 22px',
+                        fontSize: '13.5px',
+                        fontWeight: 500,
+                        cursor: loading ? 'not-allowed' : 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '7px'
+                      }}
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 size={15} className="spin" />
+                          Opslaan...
+                        </>
+                      ) : (
+                        'Wijzigingen opslaan'
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </>
+          );
+        })() : (
+          <>
         {/* Top Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
           <div>
@@ -673,7 +1298,30 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                     </span>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      title={client.auto_sync ? 'Wekelijkse auto-sync staat aan (klik om uit te zetten)' : 'Zet wekelijkse auto-sync (1× per week) aan'}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '7px',
+                        padding: '4px 9px',
+                        borderRadius: '999px',
+                        backgroundColor: client.auto_sync ? '#FAF9FE' : '#F6F6F9',
+                        border: client.auto_sync ? '1px solid #DCD7FA' : '1px solid #E6E5EE'
+                      }}
+                    >
+                      <span style={{ fontSize: '11.5px', fontWeight: 500, color: client.auto_sync ? '#440099' : '#6B6979', userSelect: 'none' }}>
+                        Auto-sync
+                      </span>
+                      <ToggleSwitch
+                        size="sm"
+                        checked={Boolean(client.auto_sync)}
+                        disabled={togglingSyncId === client.id}
+                        onChange={(e) => handleQuickToggleAutoSync(client, e)}
+                      />
+                    </div>
                     <span style={{
                       fontSize: '11.5px',
                       fontWeight: 500,
@@ -737,6 +1385,8 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
             );
           })}
         </div>
+          </>
+        )}
 
       </div>
 
@@ -954,6 +1604,32 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                       <option value="AI Pro">AI Pro — 30 prompts inbegrepen (€350/mnd)</option>
                       <option value="AI Enterprise">AI Enterprise — 60 prompts inbegrepen (€700/mnd)</option>
                     </select>
+                  </div>
+
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    backgroundColor: createAutoSync ? '#FAF9FE' : '#F8FAFC',
+                    border: createAutoSync ? '1px solid #DCD7FA' : '1px solid #E2E8F0'
+                  }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: '#1C1B22' }}>
+                        Wekelijkse auto-sync (1× per week)
+                      </span>
+                      <span style={{ fontSize: '11px', color: '#64748B' }}>
+                        Scraped dit project automatisch elke 7 dagen.
+                      </span>
+                    </div>
+                    <ToggleSwitch
+                      size="sm"
+                      checked={createAutoSync}
+                      disabled={loading}
+                      onChange={() => setCreateAutoSync((v) => !v)}
+                    />
                   </div>
 
                   <div style={{ display: 'flex', gap: '12px', marginTop: '12px', justifyContent: 'flex-end' }}>
@@ -1375,263 +2051,6 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                 Ja, verwijder
               </button>
             </div>
-          </div>
-        </div>
-      )}
-      {/* Edit Client Modal */}
-      {showEditModal && editClient && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100vw',
-          height: '100vh',
-          backgroundColor: 'rgba(0, 0, 0, 0.7)',
-          backdropFilter: 'blur(6px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '20px'
-        }}>
-          <div className="card fade-in" style={{
-            width: '100%',
-            maxWidth: '520px',
-            maxHeight: '90vh',
-            overflowY: 'auto',
-            backgroundColor: '#ffffff',
-            borderRadius: '16px',
-            padding: '32px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-            position: 'relative'
-          }}>
-            <button
-              onClick={() => { setShowEditModal(false); setEditClient(null); }}
-              style={{
-                position: 'absolute',
-                top: '20px',
-                right: '20px',
-                border: 'none',
-                backgroundColor: 'transparent',
-                color: '#9ca3af',
-                cursor: 'pointer',
-                padding: '4px'
-              }}
-            >
-              <X size={20} />
-            </button>
-
-            <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#111827', marginBottom: '8px', fontFamily: "'Outfit', sans-serif" }}>
-              Project Bewerken
-            </h3>
-            <p style={{ fontSize: '13px', color: '#6b7280', marginBottom: '24px' }}>
-              Pas de contactgegevens of het abonnement van het geselecteerde project aan.
-            </p>
-
-            <form onSubmit={handleEditClientSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
-                  Projectnaam / Website Domein
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editCompany}
-                  onChange={(e) => setEditCompany(e.target.value)}
-                  placeholder="Bijv. bedrijf.nl"
-                  style={{
-                    width: '100%',
-                    padding: '12px 16px',
-                    borderRadius: '30px',
-                    border: '1px solid #d1d5db',
-                    fontSize: '13px'
-                  }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
-                  Contactpersoon Naam
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  placeholder="Bijv. Jan de Vries"
-                  style={{
-                    width: '100%',
-                    padding: '12px 16px',
-                    borderRadius: '30px',
-                    border: '1px solid #d1d5db',
-                    fontSize: '13px'
-                  }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
-                  E-mailadres (Klantlogin)
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
-                  placeholder="Bijv. jan@bedrijf.nl"
-                  style={{
-                    width: '100%',
-                    padding: '12px 16px',
-                    borderRadius: '30px',
-                    border: '1px solid #d1d5db',
-                    fontSize: '13px'
-                  }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
-                  Klantlogin &amp; Wachtwoord
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: editPasswordMode !== 'keep' ? '10px' : 0 }}>
-                  {[
-                    { id: 'keep', label: 'Ongewijzigd', sub: 'Huidig behouden' },
-                    { id: 'invite', label: 'Uitnodigingsmail', sub: 'Zelf instellen' },
-                    { id: 'manual', label: 'Zelf invullen', sub: 'Nieuw wachtwoord' }
-                  ].map(opt => {
-                    const active = editPasswordMode === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => { setEditPasswordMode(opt.id); if (opt.id !== 'manual') setEditPassword(''); }}
-                        style={{
-                          padding: '9px 10px',
-                          borderRadius: '10px',
-                          border: active ? '1.5px solid #440099' : '1px solid #d1d5db',
-                          backgroundColor: active ? '#faf5ff' : '#ffffff',
-                          textAlign: 'left',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        <div style={{ fontSize: '11.5px', fontWeight: 700, color: active ? '#440099' : '#0f172a', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span>{opt.label}</span>
-                          {active && <Check size={12} color="#440099" />}
-                        </div>
-                        <div style={{ fontSize: '10px', color: '#6b7280', marginTop: '2px' }}>{opt.sub}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {editPasswordMode === 'invite' && (
-                  <div style={{
-                    padding: '9px 12px',
-                    borderRadius: '10px',
-                    backgroundColor: '#faf5ff',
-                    border: '1px solid #e9d5ff',
-                    color: '#581c87',
-                    fontSize: '11.5px',
-                    lineHeight: 1.4
-                  }}>
-                    Bij opslaan ontvangt <strong>{editEmail || 'de klant'}</strong> een uitnodigingsmail om zelf een wachtwoord in te stellen.
-                  </div>
-                )}
-
-                {editPasswordMode === 'manual' && (
-                  <input
-                    type="password"
-                    required
-                    value={editPassword}
-                    onChange={(e) => setEditPassword(e.target.value)}
-                    placeholder="Kies een nieuw wachtwoord (min. 6 tekens)"
-                    style={{
-                      width: '100%',
-                      padding: '12px 16px',
-                      borderRadius: '30px',
-                      border: '1px solid #d1d5db',
-                      fontSize: '13px'
-                    }}
-                  />
-                )}
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
-                  Abonnement & Limiet
-                </label>
-                <select
-                  value={editSubscription}
-                  onChange={(e) => setEditSubscription(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '12px 16px',
-                    borderRadius: '30px',
-                    border: '1px solid #d1d5db',
-                    fontSize: '13px',
-                    backgroundColor: '#ffffff'
-                  }}
-                >
-                  <option value="AI Starter">AI Starter (15 prompts standaard)</option>
-                  <option value="AI Pro">AI Pro (30 prompts standaard)</option>
-                  <option value="AI Enterprise">AI Enterprise (60 prompts standaard)</option>
-                </select>
-              </div>
-
-              {error && (
-                <div style={{ color: '#ef4444', fontSize: '12px', fontWeight: 600, textAlign: 'center', marginTop: '4px' }}>
-                  {error}
-                </div>
-              )}
-
-              <div style={{ display: 'flex', gap: '12px', marginTop: '12px' }}>
-                <button
-                  type="button"
-                  onClick={() => { setShowEditModal(false); setEditClient(null); }}
-                  style={{
-                    flex: 1,
-                    padding: '12px 16px',
-                    borderRadius: '30px',
-                    border: '1px solid #d1d5db',
-                    backgroundColor: '#ffffff',
-                    color: '#374151',
-                    fontWeight: 600,
-                    fontSize: '13px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Annuleren
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  style={{
-                    flex: 1,
-                    padding: '12px 16px',
-                    borderRadius: '30px',
-                    border: 'none',
-                    backgroundColor: 'var(--brand-primary)',
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    fontSize: '13px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="animate-spin" size={16} />
-                      Opslaan...
-                    </>
-                  ) : (
-                    'Opslaan'
-                  )}
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

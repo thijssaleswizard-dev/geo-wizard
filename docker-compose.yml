@@ -46,6 +46,21 @@ services:
       - app
       - db
 
+  scheduler:
+    image: geo-wizard-app
+    container_name: geo-wizard-scheduler
+    restart: always
+    user: "1000:1000"
+    working_dir: /var/www
+    volumes:
+      - .:/var/www
+    command: php artisan schedule:work
+    networks:
+      - geo-wizard-network
+    depends_on:
+      - app
+      - db
+
   db:
     image: mysql:8.0
     container_name: geo-wizard-db

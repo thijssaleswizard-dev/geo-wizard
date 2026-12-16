@@ -31,6 +31,7 @@ Route::delete('/users/{id}', [UserController::class, 'destroy']);
 Route::get('/projects', [ProjectController::class, 'index']);
 Route::post('/projects', [ProjectController::class, 'store']);
 Route::put('/projects/{id}', [ProjectController::class, 'update']);
+Route::patch('/projects/{id}/auto-sync', [ProjectController::class, 'toggleAutoSync']);
 Route::delete('/projects/{company}', [ProjectController::class, 'destroy']);
 Route::get('/projects/api-monitor/status', [ProjectController::class, 'apiMonitorStatus']);
 Route::post('/projects/api-monitor/reset', [ProjectController::class, 'apiMonitorReset']);

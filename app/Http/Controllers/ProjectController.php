@@ -113,7 +113,7 @@ class ProjectController extends Controller
                 $proj->update(['setup_status' => 'completed', 'setup_progress' => 100]);
             }
 
-            return [
+            return array_merge([
                 'id' => $proj->id,
                 'company' => $proj->company,
                 'name' => $proj->name,
@@ -125,7 +125,7 @@ class ProjectController extends Controller
                 'setup_progress' => $progress,
                 'keywordsCount' => $kwCount,
                 'promptsCount' => $prCount,
-            ];
+            ], $proj->getAutoSyncMeta());
         });
 
         return response()->json(['success' => true, 'clients' => $projectsWithCounts]);
@@ -167,6 +167,7 @@ class ProjectController extends Controller
         $password = (string) $request->input('password', '');
         $sendInvite = $request->boolean('send_invite');
         $subscription = $request->input('subscription', 'AI Pro');
+        $autoSync = $request->boolean('auto_sync', false);
         $keywords = $request->input('keywords');
         $generateAiPrompts = $request->has('generate_ai_prompts')
             ? $request->boolean('generate_ai_prompts')
@@ -236,6 +237,7 @@ class ProjectController extends Controller
             'name' => $name,
             'email' => $email,
             'subscription' => $subscription,
+            'auto_sync' => $autoSync,
             'prompts_count' => $expectedTotalPrompts,
             'visibility_index' => 0,
             'setup_status' => $expectedTotalPrompts > 0 ? 'processing' : 'completed',
@@ -338,7 +340,7 @@ class ProjectController extends Controller
             'success' => true,
             'invite_sent' => $inviteSent,
             'invite_error' => $inviteError,
-            'client' => [
+            'client' => array_merge([
                 'id' => $project->id,
                 'company' => $project->company,
                 'name' => $project->name,
@@ -350,7 +352,7 @@ class ProjectController extends Controller
                 'visibilityIndex' => $project->visibility_index,
                 'setup_status' => $project->setup_status,
                 'setup_progress' => $project->setup_progress,
-            ]
+            ], $project->getAutoSyncMeta()),
         ], 201);
     }
 
@@ -489,6 +491,10 @@ class ProjectController extends Controller
 
     public function update(Request $request, int $id): JsonResponse
     {
+        if (!$this->isStaffOrAdmin($request)) {
+            return response()->json(['error' => 'Alleen admins en Saleswizard medewerkers kunnen projecten bewerken.'], 403);
+        }
+
         $name = trim($request->input('name', ''));
         $email = strtolower(trim($request->input('email', '')));
         $subscription = $request->input('subscription');
@@ -540,12 +546,14 @@ class ProjectController extends Controller
 
         $oldEmail = $project->email;
         $newSubscription = $subscription ?: $project->subscription;
+        $newAutoSync = $request->has('auto_sync') ? $request->boolean('auto_sync') : (bool) $project->auto_sync;
 
         $project->update([
             'company' => $company,
             'name' => $name,
             'email' => $email,
             'subscription' => $newSubscription,
+            'auto_sync' => $newAutoSync,
             'updated_at' => now(),
         ]);
 
@@ -643,7 +651,7 @@ class ProjectController extends Controller
             'message' => $sendInvite && $inviteSent
                 ? "Project bijgewerkt en uitnodigingsmail verstuurd naar {$email}."
                 : 'Project succesvol bijgewerkt.',
-            'client' => [
+            'client' => array_merge([
                 'id' => $project->id,
                 'company' => $project->company,
                 'name' => $project->name,
@@ -652,7 +660,44 @@ class ProjectController extends Controller
                 'promptsLimit' => Project::getPromptLimit($project->subscription),
                 'promptsCount' => $project->prompts_count,
                 'visibilityIndex' => $project->visibility_index,
-            ]
+            ], $project->getAutoSyncMeta()),
+        ]);
+    }
+
+    public function toggleAutoSync(Request $request, int $id): JsonResponse
+    {
+        if (!$this->isStaffOrAdmin($request)) {
+            return response()->json(['error' => 'Alleen admins en Saleswizard medewerkers kunnen auto-sync instellen.'], 403);
+        }
+
+        $project = Project::find($id);
+        if (!$project) {
+            return response()->json(['error' => 'Project niet gevonden.'], 404);
+        }
+
+        $enabled = $request->has('auto_sync') ? $request->boolean('auto_sync') : !$project->auto_sync;
+        $project->update([
+            'auto_sync' => $enabled,
+        ]);
+        $project->refresh();
+
+        GeoLog::info("🔁 [AUTO-SYNC] Wekelijkse auto-sync voor project #{$project->id} ({$project->company}) " . ($enabled ? 'INGESCHAKELD' : 'UITGESCHAKELD') . '.');
+
+        return response()->json([
+            'success' => true,
+            'message' => $enabled
+                ? "Wekelijkse auto-sync ingeschakeld voor {$project->company}."
+                : "Wekelijkse auto-sync uitgeschakeld voor {$project->company}.",
+            'client' => array_merge([
+                'id' => $project->id,
+                'company' => $project->company,
+                'name' => $project->name,
+                'email' => $project->email,
+                'subscription' => $project->subscription,
+                'promptsLimit' => Project::getPromptLimit($project->subscription),
+                'promptsCount' => $project->prompts_count,
+                'visibilityIndex' => $project->visibility_index,
+            ], $project->getAutoSyncMeta()),
         ]);
     }
 

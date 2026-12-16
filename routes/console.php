@@ -155,4 +155,89 @@ Artisan::command('geo:sync-all {--project= : Specific Project ID to sync} {--syn
     }
 })->purpose('Synchronize GEO mentions, competitor rankings and scores for all projects');
 
-Schedule::command('geo:sync-all')->dailyAt('00:00');
+Artisan::command('geo:auto-sync {--project= : Specific Project ID} {--force : Ignore the 7-day weekly interval}', function () {
+    $projectId = $this->option('project');
+    $force = (bool) $this->option('force');
+
+    $query = Project::query()->where('auto_sync', true);
+    if ($projectId) {
+        $query->where('id', (int) $projectId);
+    }
+
+    $projects = $query->get();
+    if ($projects->isEmpty()) {
+        $this->info('Geen projecten met actieve auto-sync gevonden.');
+        return;
+    }
+
+    $syncedCount = 0;
+
+    foreach ($projects as $project) {
+        $hasActiveScan = Prompt::where('project_id', $project->id)
+            ->whereIn('status', ['pending', 'processing', 'crawling'])
+            ->exists();
+
+        if ($hasActiveScan) {
+            $this->line("Overslaan #{$project->id} ({$project->company}): er loopt al een actieve scan.");
+            continue;
+        }
+
+        if (!$force && !$project->isDueForWeeklyAutoSync()) {
+            $meta = $project->getAutoSyncMeta();
+            $this->line("Overslaan #{$project->id} ({$project->company}): volgende wekelijkse sync gepland op {$meta['next_auto_sync_at']}.");
+            continue;
+        }
+
+        $activeKeywords = $project->keywords()
+            ->where(function ($q) {
+                $q->where('is_archived', false)->orWhereNull('is_archived');
+            })
+            ->get();
+
+        $activeKeywordIds = $activeKeywords->pluck('id')->all();
+
+        $promptsToScan = Prompt::where('project_id', $project->id)
+            ->where(function ($q) use ($activeKeywordIds) {
+                $q->whereNull('keyword_id');
+                if (!empty($activeKeywordIds)) {
+                    $q->orWhereIn('keyword_id', $activeKeywordIds);
+                }
+            })
+            ->get();
+
+        $project->update([
+            'last_auto_synced_at' => now(),
+        ]);
+
+        if ($promptsToScan->isEmpty() && $activeKeywords->isEmpty()) {
+            $this->line("Project #{$project->id} ({$project->company}) heeft nog geen actieve prompts of zoektermen.");
+            continue;
+        }
+
+        foreach ($promptsToScan as $p) {
+            $p->update([
+                'status' => 'pending',
+                'updated_at' => now(),
+            ]);
+            ProcessPromptJob::dispatch($p->id);
+        }
+
+        $fallbackCompanyKey = \App\Services\AiEngineService::cleanBrandKey($project->company);
+        foreach ($activeKeywords as $kw) {
+            ProcessKeywordCompetitorsJob::dispatch(
+                $kw->id,
+                $kw->keyword,
+                $kw->company_key ?: $fallbackCompanyKey,
+                true
+            );
+        }
+
+        $syncedCount++;
+        \App\Services\GeoLog::info("🔁 [WEKELIJKSE AUTO-SYNC] Project #{$project->id} ({$project->company}) automatisch ingepland: {$promptsToScan->count()} prompt(s) en {$activeKeywords->count()} zoekterm(en).");
+        $this->info("Wekelijkse auto-sync gestart voor {$project->company}: {$promptsToScan->count()} prompt(s), {$activeKeywords->count()} zoekterm(en).");
+    }
+
+    $this->info("Auto-sync controle voltooid ({$syncedCount} project(en) ingepland).");
+})->purpose('Run weekly automatic scrape for projects that have auto_sync enabled');
+
+Schedule::command('geo:auto-sync')->hourly()->withoutOverlapping();

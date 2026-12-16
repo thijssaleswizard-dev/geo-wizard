@@ -14,6 +14,8 @@ class Project extends Model
         'name',
         'email',
         'subscription',
+        'auto_sync',
+        'last_auto_synced_at',
         'prompts_count',
         'visibility_index',
         'setup_status',
@@ -21,6 +23,8 @@ class Project extends Model
     ];
 
     protected $casts = [
+        'auto_sync' => 'boolean',
+        'last_auto_synced_at' => 'datetime',
         'prompts_count' => 'integer',
         'visibility_index' => 'integer',
         'setup_progress' => 'integer',
@@ -84,5 +88,56 @@ class Project extends Model
         }
 
         return $base + max(0, $addonPrompts);
+    }
+
+    public function getLatestMeasuredAt(): ?\Illuminate\Support\Carbon
+    {
+        $rawMax = $this->prompts()
+            ->whereNotNull('results')
+            ->max('updated_at');
+
+        return $rawMax ? \Illuminate\Support\Carbon::parse($rawMax) : null;
+    }
+
+    public function getAutoSyncReferenceAt(): ?\Illuminate\Support\Carbon
+    {
+        $lastAuto = $this->last_auto_synced_at ? \Illuminate\Support\Carbon::parse($this->last_auto_synced_at) : null;
+        $lastMeasured = $this->getLatestMeasuredAt();
+
+        if ($lastAuto && $lastMeasured) {
+            return $lastAuto->gt($lastMeasured) ? $lastAuto : $lastMeasured;
+        }
+
+        return $lastAuto ?: $lastMeasured;
+    }
+
+    public function isDueForWeeklyAutoSync(): bool
+    {
+        if (!$this->auto_sync) {
+            return false;
+        }
+
+        $ref = $this->getAutoSyncReferenceAt();
+        if (!$ref) {
+            return true;
+        }
+
+        return $ref->lte(now()->subDays(7));
+    }
+
+    public function getAutoSyncMeta(): array
+    {
+        $ref = $this->getAutoSyncReferenceAt();
+        $nextAt = null;
+        if ($this->auto_sync) {
+            $nextAt = $ref ? $ref->copy()->addDays(7) : now();
+        }
+
+        return [
+            'auto_sync' => (bool) $this->auto_sync,
+            'last_auto_synced_at' => $this->last_auto_synced_at?->toIso8601String(),
+            'last_measured_at' => $ref?->toIso8601String(),
+            'next_auto_sync_at' => $nextAt?->toIso8601String(),
+        ];
     }
 }
