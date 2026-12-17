@@ -18,7 +18,7 @@ import WhatsNew from '@/Components/WhatsNew';
 import SourceTracker from '@/Components/SourceTracker';
 import WalkthroughGuide from '@/Components/WalkthroughGuide';
 import {
-  Bell, HelpCircle, MessageSquare, ShieldAlert, Sparkles, User, LogOut, BookOpen, NewReleases
+  Bell, HelpCircle, MessageSquare, ShieldAlert, Sparkles, User, LogOut, BookOpen, NewReleases, Menu
 } from 'lucide-react';
 
 export default function Dashboard({ auth, projects: initialProjects, enabledEngines: initialEnabledEngines }) {
@@ -96,6 +96,21 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
   const [showNotifications, setShowNotifications] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isTourActive, setIsTourActive] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Close mobile sidebar drawer on tab/workspace change or Escape key
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [activeTab, activeWorkspace]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileMenuOpen]);
 
   // Automatically start interactive tooltip tour on first login
   useEffect(() => {
@@ -479,13 +494,15 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
         clients={clients}
         onOpenGuide={() => setIsGuideOpen(true)}
         onStartTour={() => setIsTourActive(true)}
+        isMobileOpen={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
       />
 
       {/* Main Content Area */}
       <main className="main-content">
 
         {/* Top Header Bar */}
-        <header style={{
+        <header className="top-app-header" style={{
           height: 'var(--header-height)',
           backgroundColor: '#FFFFFF',
           borderBottom: '1px solid #E6E5EE',
@@ -493,34 +510,67 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: '12px',
           position: 'sticky',
           top: 0,
           zIndex: 90,
           flexShrink: 0
         }}>
-          <div>
-            <h1 style={{ fontSize: '19px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.01em' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Open navigatiemenu"
+              title="Menu openen"
+              style={{
+                width: '38px',
+                height: '38px',
+                borderRadius: '10px',
+                border: '1px solid #E6E5EE',
+                backgroundColor: '#FFFFFF',
+                color: '#1C1B22',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                cursor: 'pointer'
+              }}
+            >
+              <Menu size={19} />
+            </button>
+            <h1 style={{
+              fontSize: '19px',
+              fontWeight: 600,
+              color: '#1C1B22',
+              letterSpacing: '-0.01em',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap'
+            }}>
               {getTabTitle()}
             </h1>
           </div>
 
           {/* Quick actions */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
 
             {activeWorkspace && (
-              <div style={{
+              <div className="hide-on-xs" style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '8px',
-                padding: '7px 14px',
+                gap: '7px',
+                padding: '6px 12px',
                 borderRadius: '999px',
                 backgroundColor: '#EAF6F0',
                 color: '#0B5E43',
-                fontSize: '13.5px',
-                fontWeight: 500
+                fontSize: '13px',
+                fontWeight: 500,
+                maxWidth: '185px'
               }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#12805C' }}></span>
-                {activeWorkspace}
+                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#12805C', flexShrink: 0 }}></span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {activeWorkspace}
+                </span>
               </div>
             )}
 
@@ -558,7 +608,7 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
               </button>
 
               {showNotifications && (
-                <div style={{
+                <div className="notifications-popover" style={{
                   position: 'absolute',
                   top: '100%',
                   right: 0,
@@ -618,6 +668,7 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
                 type="button"
                 onClick={() => setActiveTab('whats_new')}
                 title="Bekijk What's new & patch notes"
+                className="hide-on-mobile"
                 style={{
                   padding: '9px 13px',
                   borderRadius: '10px',
@@ -633,7 +684,7 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
                 }}
               >
                 <NewReleases size={15} style={{ color: '#440099' }} />
-                Patch notes
+                <span className="hide-on-tablet">Patch notes</span>
               </button>
             )}
 
@@ -644,7 +695,7 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
               onClick={() => setIsGuideOpen(true)}
               title="Open de legenda, begrippenlijst & handleiding"
               style={{
-                padding: '9px 14px',
+                padding: '9px 11px',
                 borderRadius: '10px',
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #DAD8E5',
@@ -660,14 +711,14 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
               onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; e.currentTarget.style.borderColor = '#DAD8E5'; }}
             >
               <BookOpen size={15} style={{ color: '#440099' }} />
-              Help en legenda
+              <span className="hide-on-mobile">Help en legenda</span>
             </button>
 
             {/* User Profile */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', paddingLeft: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingLeft: '2px' }}>
               <div style={{
-                width: '36px',
-                height: '36px',
+                width: '34px',
+                height: '34px',
                 borderRadius: '50%',
                 backgroundColor: '#1C1B22',
                 display: 'flex',
@@ -675,11 +726,12 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
                 justifyContent: 'center',
                 color: '#FFFFFF',
                 fontWeight: 500,
-                fontSize: '14px'
+                fontSize: '13.5px',
+                flexShrink: 0
               }}>
                 {currentUser.avatar}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div className="hide-on-mobile" style={{ display: 'flex', flexDirection: 'column' }}>
                 <span style={{ fontSize: '13.5px', fontWeight: 500, color: '#1C1B22', lineHeight: 1.25 }}>
                   {currentUser.name}
                 </span>
@@ -703,7 +755,8 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  flexShrink: 0
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F6F6F9'; e.currentTarget.style.color = '#1C1B22'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; e.currentTarget.style.color = '#5E5C6E'; }}

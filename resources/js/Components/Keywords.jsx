@@ -10,9 +10,20 @@ import {
 const TermTooltip = ({ label, title, text }) => {
   const [coords, setCoords] = useState(null);
 
+  useEffect(() => {
+    if (!coords) return;
+    const dismiss = () => setCoords(null);
+    window.addEventListener('scroll', dismiss, true);
+    window.addEventListener('touchstart', dismiss);
+    return () => {
+      window.removeEventListener('scroll', dismiss, true);
+      window.removeEventListener('touchstart', dismiss);
+    };
+  }, [coords]);
+
   const handleEnter = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const tooltipWidth = 260;
+    const tooltipWidth = Math.min(260, Math.max(200, window.innerWidth - 24));
     const preferBelow = rect.top < 120;
     const left = Math.max(12, Math.min(window.innerWidth - tooltipWidth - 12, rect.left + rect.width / 2 - tooltipWidth / 2));
     const top = preferBelow ? rect.bottom + 8 : rect.top - 8;
@@ -23,6 +34,14 @@ const TermTooltip = ({ label, title, text }) => {
     <span
       onMouseEnter={handleEnter}
       onMouseLeave={() => setCoords(null)}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (coords) {
+          setCoords(null);
+        } else {
+          handleEnter(e);
+        }
+      }}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -558,6 +577,27 @@ const formatDutchLongDate = (rawStr) => {
   return compactDutchDate(s) || null;
 };
 
+const useResponsiveChartWidth = () => {
+  const [svgWidth, setSvgWidth] = useState(() => {
+    if (typeof window === 'undefined') return 920;
+    if (window.innerWidth <= 560) return 440;
+    if (window.innerWidth <= 860) return 660;
+    return 920;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleResize = () => {
+      const next = window.innerWidth <= 560 ? 440 : (window.innerWidth <= 860 ? 660 : 920);
+      setSvgWidth((prev) => (prev === next ? prev : next));
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  return svgWidth;
+};
+
 const ProjectDevelopmentChart = ({
   prompts = [],
   workspaceLabel = 'jouw merk',
@@ -645,7 +685,7 @@ const ProjectDevelopmentChart = ({
   const isPosMode = metric === 'position';
   const lineColor = '#440099';
 
-  const W = 920;
+  const W = useResponsiveChartWidth();
   const H = 205;
   const padL = 44;
   const padR = 18;
@@ -692,7 +732,7 @@ const ProjectDevelopmentChart = ({
       { v: 0, label: '0%' }
     ];
 
-  const maxXLabels = 7;
+  const maxXLabels = W <= 500 ? 4 : 7;
   const labelStep = Math.max(1, Math.ceil((plotted.length - 1) / (maxXLabels - 1)));
 
   return (
@@ -700,7 +740,7 @@ const ProjectDevelopmentChart = ({
       backgroundColor: '#FFFFFF',
       border: '1px solid #E6E5EE',
       borderRadius: '12px',
-      padding: '20px 24px',
+      padding: W <= 500 ? '16px 14px' : '20px 24px',
       display: 'flex',
       flexDirection: 'column',
       gap: '16px'
@@ -947,7 +987,7 @@ const NulmetingHistoryChart = ({
   const isPosMode = metric === 'position';
   const lineColor = '#440099';
 
-  const W = 920;
+  const W = useResponsiveChartWidth();
   const H = compact ? 180 : 205;
   const padL = 44;
   const padR = 18;
@@ -997,7 +1037,7 @@ const NulmetingHistoryChart = ({
       { v: 0, label: '0%' }
     ];
 
-  const maxXLabels = 7;
+  const maxXLabels = W <= 500 ? 4 : 7;
   const labelStep = Math.max(1, Math.ceil((plotted.length - 1) / (maxXLabels - 1)));
 
   return (
@@ -1007,7 +1047,7 @@ const NulmetingHistoryChart = ({
         backgroundColor: '#FFFFFF',
         border: '1px solid #E6E5EE',
         borderRadius: '12px',
-        padding: compact ? '16px 20px' : '20px 24px',
+        padding: W <= 500 ? '16px 14px' : (compact ? '16px 20px' : '20px 24px'),
         display: 'flex',
         flexDirection: 'column',
         gap: '16px'
@@ -3839,7 +3879,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
     : 'minmax(210px, 1fr) 170px 76px 78px 156px 124px';
 
   const renderPromptsColumnHeader = () => (
-    <div style={{
+    <div className="prompt-table-header" style={{
       display: 'grid',
       gridTemplateColumns: promptTableGridTemplate,
       alignItems: 'center',
@@ -3998,6 +4038,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
         }}
       >
         <div
+          className={isEditingThis ? undefined : 'prompt-row-grid'}
           style={{
             padding: '15px 20px',
             display: 'grid',
@@ -4110,7 +4151,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
           </div>
 
           {!isEditingThis && (
-            <>
+            <div className="prompt-row-metrics">
               {/* Column 2: Vermeld per AI */}
               <div>
                 {isCrawling ? (
@@ -4145,6 +4186,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                 color: isCrawling ? '#8C8A99' : (isMentioned ? '#1C1B22' : '#8C8A99'),
                 fontVariantNumeric: 'tabular-nums'
               }}>
+                <span className="mobile-metric-label">Pos:</span>
                 {isCrawling ? '—' : posDisplay}
               </div>
 
@@ -4273,7 +4315,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                   {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                 </div>
               </div>
-            </>
+            </div>
           )}
         </div>
 
@@ -4285,20 +4327,19 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
           const activeExpandedEngine = enginesList.find((eng) => !!expandedEngines[`${promptKey}_${eng.id}`] && eng.summary);
 
           return (
-            <div style={{ padding: '4px 16px 16px', backgroundColor: '#FFFFFF' }}>
-              <div style={{
+            <div style={{ padding: '4px 12px 14px', backgroundColor: '#FFFFFF' }}>
+              <div className="card" style={{
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #DCD7FA',
                 borderRadius: '12px',
-                padding: '18px 22px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '16px'
               }}>
                 <div style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-                  gap: '24px'
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
+                  gap: '22px'
                 }}>
                   {/* Column 1: Per AI */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -4707,7 +4748,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
     const isEditMode = getEditPromptMode(kw.id);
 
     return (
-      <div className="fade-in" style={{
+      <div className="fade-in page-shell" style={{
         padding: '32px 36px 64px',
         display: 'flex',
         flexDirection: 'column',
@@ -4911,7 +4952,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
         </div>
 
         {/* Subtabs Header */}
-        <div style={{ display: 'flex', borderBottom: '1px solid #e5e7eb', gap: '8px' }}>
+        <div className="tabs-scroll" style={{ display: 'flex', borderBottom: '1px solid #e5e7eb', gap: '4px' }}>
           {(() => {
             const kwCrawlingCount = (kw.prompts || []).filter(p => !!scanningPrompts[p.id] || p.status === 'processing' || p.status === 'pending' || p.status === 'crawling').length;
             return [
@@ -4925,7 +4966,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
               key={t.id}
               onClick={() => setDetailTab(t.id)}
               style={{
-                padding: '12px 20px',
+                padding: '12px 16px',
                 fontSize: '13px',
                 fontWeight: detailTab === t.id ? 600 : 500,
                 color: detailTab === t.id ? '#440099' : '#64748b',
@@ -4935,6 +4976,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                 borderTop: 'none',
                 borderLeft: 'none',
                 borderRight: 'none',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 transition: 'all 0.15s ease'
               }}
             >
@@ -4946,7 +4989,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
         {/* TAB: RANKINGS */}
         {detailTab === 'rankings' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
               <div>
                 <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#111827' }}>Brand rankings</h3>
                 <p style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>
@@ -5067,8 +5110,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
               }
 
               return (
-                <div style={{ overflow: 'visible', border: '1px solid #e5e7eb', borderRadius: '12px', backgroundColor: '#ffffff' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                <div className="table-scroll-x" style={{ border: '1px solid #e5e7eb', borderRadius: '12px', backgroundColor: '#ffffff' }}>
+                  <table style={{ width: '100%', minWidth: '580px', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: '#f9fafb' }}>
                         <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>
@@ -5275,7 +5318,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                       </span>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '14px' }}>
                       {/* Baseline Box */}
                       <div style={{
                         padding: '16px 18px',
@@ -5403,8 +5446,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                       </span>
                     </div>
 
-                    <div style={{ overflowX: 'auto' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <div className="table-scroll-x">
+                      <table style={{ width: '100%', minWidth: '540px', borderCollapse: 'collapse', fontSize: '13px' }}>
                         <thead>
                           <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', fontSize: '11.5px', color: '#64748b' }}>
                             <th style={{ padding: '10px 18px', fontWeight: 600 }}>Prompt</th>
@@ -5562,7 +5605,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                 flexDirection: 'column',
                 gap: '8px'
               }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                   <span style={{ fontSize: '12px', fontWeight: 700, color: '#374151' }}>
                     Zelf eigen prompt(s) toevoegen (1 prompt per regel):
                   </span>
@@ -5570,14 +5613,14 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                     Prompts verbruik: {totalUsedPrompts} / {activeLimit}
                   </span>
                 </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
                   <textarea
                     rows={2}
                     placeholder={`bijv. Welke partij is een betrouwbare keuze voor ${kw.text || 'deze dienst'}?\nWat zijn de ervaringen en kosten voor ${kw.text || 'dit aanbod'}?`}
                     value={getCustomPromptInput(kw.id)}
                     onChange={(e) => setCustomPromptInput(kw.id, e.target.value)}
                     disabled={isLimitReached}
-                    style={{ flex: 1, padding: '10px 14px', fontSize: '13px', borderRadius: '6px', border: '1px solid #d1d5db' }}
+                    style={{ flex: '1 1 240px', minWidth: 0, padding: '10px 14px', fontSize: '13px', borderRadius: '6px', border: '1px solid #d1d5db' }}
                   />
                   <button
                     type="button"
@@ -5613,8 +5656,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
               </p>
             </div>
 
-            <div style={{ overflow: 'hidden', border: '1px solid #e5e7eb', borderRadius: '12px', backgroundColor: '#ffffff' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+            <div className="table-scroll-x" style={{ border: '1px solid #e5e7eb', borderRadius: '12px', backgroundColor: '#ffffff' }}>
+              <table style={{ width: '100%', minWidth: '560px', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: '#f9fafb' }}>
                     <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#4b5563', textTransform: 'uppercase' }}>Type</th>
@@ -5794,7 +5837,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
   const mostGainedGroup = [...groupShifts].sort((a, b) => b.delta - a.delta).find(g => g.delta > 0);
 
   return (
-    <div className="fade-in" style={{
+    <div className="fade-in page-shell" style={{
       padding: '32px 36px 64px',
       backgroundColor: '#F6F6F9',
       minHeight: '100%',
@@ -5815,9 +5858,9 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
 
         {/* Page Header */}
         <div data-tour="keywords-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-          <div style={{ minWidth: '260px' }}>
+          <div style={{ flex: '1 1 240px', minWidth: 0 }}>
             <h1 style={{
-              fontSize: '28px',
+              fontSize: 'clamp(22px, 4vw, 28px)',
               fontWeight: 600,
               color: '#1C1B22',
               letterSpacing: '-0.02em',
@@ -6220,8 +6263,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
         {/* 4 Flat KPI Cards */}
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))',
-          gap: '16px'
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
+          gap: '14px'
         }}>
           {/* Card 1: AI-zichtbaarheid */}
           <div style={{ padding: '18px 20px', borderRadius: '12px', border: '1px solid #E6E5EE', backgroundColor: '#FFFFFF' }}>
@@ -6336,11 +6379,11 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
           alignItems: 'flex-end',
           justifyContent: 'space-between',
           borderBottom: '1px solid #E6E5EE',
-          gap: '16px',
+          gap: '12px',
           flexWrap: 'wrap',
           marginTop: '4px'
         }}>
-          <div style={{ display: 'flex', gap: '22px' }}>
+          <div className="tabs-scroll" style={{ display: 'flex', gap: '20px', maxWidth: '100%' }}>
             <button
               type="button"
               onClick={() => setMainViewTab('all_prompts')}
@@ -6355,6 +6398,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                 borderTop: 'none',
                 borderLeft: 'none',
                 borderRight: 'none',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 cursor: 'pointer'
               }}
             >
@@ -6374,6 +6419,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                 borderTop: 'none',
                 borderLeft: 'none',
                 borderRight: 'none',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 cursor: 'pointer'
               }}
             >
@@ -6381,7 +6428,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
             </button>
           </div>
 
-          <div style={{ position: 'relative', width: '270px', maxWidth: '100%', paddingBottom: '8px' }}>
+          <div className="mobile-full-width" style={{ position: 'relative', width: '270px', maxWidth: '100%', paddingBottom: '8px' }}>
             <Search size={15} style={{ position: 'absolute', left: '12px', top: 'calc(50% - 4px)', transform: 'translateY(-50%)', color: '#8C8A99' }} />
             <input
               type="text"
@@ -6529,6 +6576,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '10px',
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #DCD7FA',
                 borderRadius: '12px',
@@ -6538,7 +6587,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                 <span style={{ fontSize: '13px', fontWeight: 500, color: '#1C1B22' }}>
                   {selectedKeywordIds.length} zoektermen geselecteerd
                 </span>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={handleBulkRescrapeKeywords}
@@ -6603,14 +6652,13 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
               </div>
             )}
 
-            <div data-tour="keywords-table" style={{
+            <div data-tour="keywords-table" className="table-scroll-x" style={{
               width: '100%',
-              overflowX: 'auto',
               backgroundColor: '#FFFFFF',
               border: '1px solid #E6E5EE',
               borderRadius: '12px'
             }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <table style={{ width: '100%', minWidth: '720px', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid #E6E5EE', backgroundColor: '#FAFAFC' }}>
                     {!isReadOnly && (
@@ -6849,8 +6897,8 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
 
                 {isArchivedOpen && (
                   archivedKeywords.length > 0 ? (
-                    <div style={{ marginTop: '10px', overflowX: 'auto', backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E6E5EE' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                    <div className="table-scroll-x" style={{ marginTop: '10px', backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E6E5EE' }}>
+                      <table style={{ width: '100%', minWidth: '640px', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
                         <thead>
                           <tr style={{ borderBottom: '1px solid #E6E5EE', backgroundColor: '#FAFAFC', color: '#5E5C6E', fontSize: '12px' }}>
                             <th style={{ padding: '10px 16px', fontWeight: 500 }}>Zoekterm</th>

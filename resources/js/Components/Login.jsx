@@ -237,19 +237,18 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
 
   return (
     <div style={{
-      width: '100vw',
-      minHeight: '100vh',
+      width: '100%',
+      minHeight: '100dvh',
       backgroundColor: '#F6F6F9',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: '36px 20px',
-      overflowY: 'auto',
+      padding: '24px 14px',
       boxSizing: 'border-box',
       gap: '20px'
     }}>
-      <div className="fade-in" style={{
+      <div className="fade-in auth-card-responsive" style={{
         width: '100%',
         maxWidth: isRegister ? '980px' : '430px',
         backgroundColor: '#FFFFFF',
@@ -329,7 +328,8 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
         }}>
           {/* Form Fields */}
           <div style={{
-            flex: '1 1 340px',
+            flex: '1 1 260px',
+            minWidth: 0,
             display: 'flex',
             flexDirection: 'column',
             gap: '15px'
@@ -506,7 +506,8 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
           {/* Package Selector (Only shown in register mode) */}
           {isRegister && (
             <div style={{
-              flex: '1 1 480px',
+              flex: '1 1 300px',
+              minWidth: 0,
               display: 'flex',
               flexDirection: 'column',
               gap: '12px'
@@ -538,7 +539,7 @@ export default function Login({ onLogin, initialMode = 'login', initialStatus = 
                         transition: 'all 0.14s ease'
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <div style={{
                             width: '16px',

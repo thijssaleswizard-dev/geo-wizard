@@ -245,13 +245,13 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
   });
 
   return (
-    <div className="fade-in" style={{ padding: '32px 36px 64px', display: 'flex', flexDirection: 'column', gap: '22px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
+    <div className="fade-in page-shell" style={{ padding: '32px 36px 64px', display: 'flex', flexDirection: 'column', gap: '22px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
       <div style={{ maxWidth: '1120px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '22px' }}>
 
         {/* Top Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
-            <h2 style={{ fontSize: '28px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em', margin: 0 }}>
+          <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+            <h2 style={{ fontSize: 'clamp(22px, 4vw, 28px)', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em', margin: 0 }}>
               Gebruikers en toegang
             </h2>
             <p style={{ color: '#5E5C6E', fontSize: '14px', margin: '5px 0 0 0' }}>
@@ -328,7 +328,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
         )}
 
         {/* KPI Summary Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '14px' }}>
           <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E6E5EE', borderRadius: '12px', padding: '18px 20px' }}>
             <div style={{ fontSize: '13px', color: '#5E5C6E' }}>Totaal accounts</div>
             <div style={{ fontSize: '30px', fontWeight: 600, color: '#1C1B22', marginTop: '6px', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
@@ -356,7 +356,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
 
         {/* Filters & Search */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: '6px' }}>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             {[
               { id: 'all', label: `Alle · ${users.length}` },
               { id: 'staff', label: `Medewerkers · ${staffCount}` },
@@ -385,7 +385,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
             })}
           </div>
 
-          <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '320px' }}>
+          <div className="mobile-full-width" style={{ position: 'relative', flex: '1 1 260px', maxWidth: '320px' }}>
             <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#8C8A99' }} />
             <input
               type="text"
@@ -418,8 +418,8 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
               Geen gebruikers gevonden voor deze selectie.
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <div className="table-scroll-x">
+              <table style={{ width: '100%', minWidth: '640px', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#FAFAFC', borderBottom: '1px solid #E6E5EE', textAlign: 'left', color: '#5E5C6E', fontSize: '12px' }}>
                     <th style={{ padding: '12px 18px', fontWeight: 500 }}>Gebruiker</th>
@@ -640,7 +640,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
 
       {/* Create / Edit User Modal */}
       {modalOpen && (
-        <div style={{
+        <div className="modal-overlay-responsive" style={{
           position: 'fixed',
           inset: 0,
           backgroundColor: 'rgba(15, 23, 42, 0.6)',
@@ -651,7 +651,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
           zIndex: 9999,
           padding: '20px'
         }}>
-          <div style={{
+          <div className="modal-card-responsive" style={{
             width: '100%',
             maxWidth: '540px',
             maxHeight: '90vh',
@@ -683,7 +683,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '8px' }}>
                   1. Rol selecteren
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '8px' }}>
                   {[
                     { id: 'medewerker', title: 'Medewerker', desc: 'Alle projecten & prompts beheren' },
                     { id: 'klant', title: 'Klant', desc: 'Ziet alleen eigen project' },
@@ -720,7 +720,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
               </div>
 
               {/* Name & Email */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '5px' }}>
                     Naam
@@ -760,7 +760,7 @@ export default function UserManagement({ currentUser, clients = [], onSelectClie
 
                 <div style={{
                   display: 'grid',
-                  gridTemplateColumns: editingUser ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
                   gap: '8px',
                   marginBottom: '10px'
                 }}>

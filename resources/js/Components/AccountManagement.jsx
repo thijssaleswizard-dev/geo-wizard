@@ -121,12 +121,12 @@ export default function AccountManagement({ currentUser, activeClient, onUpdateS
   };
 
   return (
-    <div className="fade-in" style={{ padding: '32px 36px 64px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
+    <div className="fade-in page-shell" style={{ padding: '32px 36px 64px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
       <div style={{ maxWidth: '1120px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
       
       {/* Top Header */}
       <div>
-        <h2 style={{ fontSize: '28px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em', margin: 0 }}>Account en pakket</h2>
+        <h2 style={{ fontSize: 'clamp(22px, 4vw, 28px)', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em', margin: 0 }}>Account en pakket</h2>
         <p style={{ color: '#5E5C6E', fontSize: '14px', marginTop: '5px' }}>
           Overzicht van jouw bedrijfsgegevens, actief GEO-pakket en promptcapaciteit.
         </p>
@@ -164,7 +164,7 @@ export default function AccountManagement({ currentUser, activeClient, onUpdateS
             </span>
           </div>
 
-          <div style={{ display: 'flex', gap: '24px', marginTop: '14px' }}>
+          <div style={{ display: 'flex', gap: '20px', marginTop: '14px', flexWrap: 'wrap' }}>
             <div>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase' }}>Prompts Limiet:</div>
               <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }}>
@@ -196,7 +196,7 @@ export default function AccountManagement({ currentUser, activeClient, onUpdateS
 
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
           gap: '12px',
           marginTop: '6px'
         }}>
@@ -249,8 +249,8 @@ export default function AccountManagement({ currentUser, activeClient, onUpdateS
         
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '24px',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
+          gap: '20px',
           alignItems: 'stretch'
         }}>
           {plans.map((plan) => {
@@ -264,10 +264,9 @@ export default function AccountManagement({ currentUser, activeClient, onUpdateS
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '20px',
-                  border: isActive ? `2px solid ${plan.color}` : '1px solid var(--border-light)',
+                  border: isActive ? `2px solid ${plan.color}` : (plan.popular ? '1.5px solid #DCD7FA' : '1px solid var(--border-light)'),
                   position: 'relative',
                   backgroundColor: isActive ? 'rgba(68, 0, 153, 0.01)' : 'var(--bg-card)',
-                  transform: plan.popular ? 'scale(1.02)' : 'none',
                   boxShadow: plan.popular ? '0 10px 25px -5px rgba(68, 0, 153, 0.1)' : 'var(--shadow-md)'
                 }}
               >
@@ -357,8 +356,8 @@ export default function AccountManagement({ currentUser, activeClient, onUpdateS
             Er zijn nog geen facturen gegenereerd voor dit account.
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+          <div className="table-scroll-x">
+            <table style={{ width: '100%', minWidth: '580px', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border-light)', textAlign: 'left', color: 'var(--text-muted)' }}>
                   <th style={{ padding: '10px' }}>Factuurnummer</th>

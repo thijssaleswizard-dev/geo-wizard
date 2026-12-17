@@ -8,9 +8,20 @@ import {
 const InfoTooltip = ({ title, text, extra = null, size = 13 }) => {
   const [coords, setCoords] = useState(null);
 
+  useEffect(() => {
+    if (!coords) return;
+    const dismiss = () => setCoords(null);
+    window.addEventListener('scroll', dismiss, true);
+    window.addEventListener('touchstart', dismiss);
+    return () => {
+      window.removeEventListener('scroll', dismiss, true);
+      window.removeEventListener('touchstart', dismiss);
+    };
+  }, [coords]);
+
   const handleEnter = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const tooltipWidth = 276;
+    const tooltipWidth = Math.min(276, Math.max(200, window.innerWidth - 24));
     const preferBelow = rect.top < 140;
     const left = Math.max(12, Math.min(window.innerWidth - tooltipWidth - 12, rect.left + rect.width / 2 - tooltipWidth / 2));
     const top = preferBelow ? rect.bottom + 8 : rect.top - 8;
@@ -21,7 +32,14 @@ const InfoTooltip = ({ title, text, extra = null, size = 13 }) => {
     <span
       onMouseEnter={handleEnter}
       onMouseLeave={() => setCoords(null)}
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (coords) {
+          setCoords(null);
+        } else {
+          handleEnter(e);
+        }
+      }}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -656,7 +674,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
   };
 
   return (
-    <div className="fade-in" style={{
+    <div className="fade-in page-shell" style={{
       padding: '32px 36px 64px',
       display: 'flex',
       flexDirection: 'column',
@@ -751,11 +769,10 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
               </div>
 
               {/* Project header card */}
-              <div style={{
+              <div className="card" style={{
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #E6E5EE',
                 borderRadius: '12px',
-                padding: '22px 24px',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -783,7 +800,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                     />
                   </div>
                   <div style={{ minWidth: 0 }}>
-                    <h1 style={{ margin: 0, fontSize: '23px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em' }}>
+                    <h1 style={{ margin: 0, fontSize: 'clamp(18px, 4vw, 23px)', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em', wordBreak: 'break-word' }}>
                       Project bewerken — {liveEditClient.company}
                     </h1>
                     <p style={{ margin: '4px 0 0 0', fontSize: '13.5px', color: '#5E5C6E' }}>
@@ -820,16 +837,15 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
 
               <form onSubmit={handleEditClientSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                 {/* Card 1: Weekly Auto-Sync */}
-                <div style={{
+                <div className="card" style={{
                   backgroundColor: '#FFFFFF',
                   border: editAutoSync ? '1px solid #DCD7FA' : '1px solid #E6E5EE',
                   borderRadius: '12px',
-                  padding: '20px 24px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '14px'
                 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '18px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '14px' }}>
                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', minWidth: 0 }}>
                       <div style={{
                         width: '36px',
@@ -909,11 +925,10 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                 </div>
 
                 {/* Card 2: Project & Client Details */}
-                <div style={{
+                <div className="card" style={{
                   backgroundColor: '#FFFFFF',
                   border: '1px solid #E6E5EE',
                   borderRadius: '12px',
-                  padding: '22px 24px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '18px'
@@ -927,7 +942,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                     </p>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '16px' }}>
                     <div>
                       <label style={labelStyle}>Projectnaam / websitedomein</label>
                       <input
@@ -991,11 +1006,10 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                 </div>
 
                 {/* Card 3: Client Login & Password */}
-                <div style={{
+                <div className="card" style={{
                   backgroundColor: '#FFFFFF',
                   border: '1px solid #E6E5EE',
                   borderRadius: '12px',
-                  padding: '22px 24px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '14px'
@@ -1009,7 +1023,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                     </p>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))', gap: '10px' }}>
                     {[
                       { id: 'keep', label: 'Ongewijzigd laten', sub: 'Huidig wachtwoord behouden' },
                       { id: 'invite', label: 'Uitnodigingsmail sturen', sub: 'Klant stelt zelf wachtwoord in' },
@@ -1172,7 +1186,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
           <div>
             <h1 style={{
-              fontSize: '28px',
+              fontSize: 'clamp(22px, 4vw, 28px)',
               fontWeight: 600,
               color: '#1C1B22',
               letterSpacing: '-0.02em',
@@ -1395,7 +1409,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                     </span>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div className="project-card-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                     <div
                       onClick={(e) => e.stopPropagation()}
                       style={{
@@ -1502,7 +1516,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
         <>
       {/* Add Client Modal */}
       {showModal && (
-        <div style={{
+        <div className="modal-overlay-responsive" style={{
           position: 'fixed',
           top: 0,
           left: 0,
@@ -1516,9 +1530,11 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           zIndex: 1000,
           padding: '20px'
         }}>
-          <div className="card fade-in" style={{
+          <div className="card fade-in modal-card-responsive" style={{
             width: '100%',
             maxWidth: '480px',
+            maxHeight: '90vh',
+            overflowY: 'auto',
             padding: '28px',
             display: 'flex',
             flexDirection: 'column',
@@ -1637,7 +1653,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                     <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>
                       Klantaccount &amp; Wachtwoord
                     </label>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '6px' }}>
                       {[
                         { id: 'invite', label: 'Uitnodigingsmail', sub: 'Zelf instellen' },
                         { id: 'manual', label: 'Zelf invullen', sub: 'Kies wachtwoord' },
@@ -2079,7 +2095,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
 
       {/* Delete Project Confirmation Modal */}
       {projectToDelete && (
-        <div style={{
+        <div className="modal-overlay-responsive" style={{
           position: 'fixed',
           top: 0,
           left: 0,
@@ -2093,7 +2109,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           zIndex: 1100,
           padding: '20px'
         }}>
-          <div className="card fade-in" style={{
+          <div className="card fade-in modal-card-responsive" style={{
             width: '100%',
             maxWidth: '440px',
             backgroundColor: '#ffffff',
@@ -2169,7 +2185,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
       )}
       {/* API Monitoring Modal */}
       {showMonitorModal && (
-        <div style={{
+        <div className="modal-overlay-responsive" style={{
           position: 'fixed',
           top: 0,
           left: 0,
@@ -2183,7 +2199,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           zIndex: 9999,
           padding: '20px'
         }}>
-          <div className="card fade-in" style={{
+          <div className="card fade-in modal-card-responsive" style={{
             width: '100%',
             maxWidth: '720px',
             backgroundColor: '#ffffff',

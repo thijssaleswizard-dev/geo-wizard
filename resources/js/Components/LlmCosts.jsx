@@ -160,13 +160,13 @@ export default function LlmCosts({ currentUser }) {
   });
 
   return (
-    <div className="fade-in" style={{ padding: '32px 36px 64px', display: 'flex', flexDirection: 'column', gap: '24px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
+    <div className="fade-in page-shell" style={{ padding: '32px 36px 64px', display: 'flex', flexDirection: 'column', gap: '24px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
 
       {/* Top Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <h2 style={{ fontSize: '28px', fontWeight: 600, letterSpacing: '-0.02em', color: '#1C1B22', margin: 0 }}>
+            <h2 style={{ fontSize: 'clamp(22px, 4vw, 28px)', fontWeight: 600, letterSpacing: '-0.02em', color: '#1C1B22', margin: 0 }}>
               DataForSEO-kosten en verbruik
             </h2>
             <span style={{
@@ -193,7 +193,8 @@ export default function LlmCosts({ currentUser }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <div style={{
             display: 'flex',
-            gap: '5px'
+            gap: '5px',
+            flexWrap: 'wrap'
           }}>
             {[
               { id: 'all', label: 'Alles' },
@@ -310,7 +311,7 @@ export default function LlmCosts({ currentUser }) {
       )}
 
       {/* 4 Clean DataForSEO KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '14px' }}>
         {/* Card 1: Live DataForSEO Prepaid Balance */}
         <div style={{
           padding: '18px 20px',
@@ -405,7 +406,7 @@ export default function LlmCosts({ currentUser }) {
       </div>
 
       {/* Side-by-Side Breakdown: 1. Per DataForSEO Channel | 2. Per Client Project */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '20px' }}>
 
         {/* Panel 1: Per DataForSEO Channel */}
         <div style={{
@@ -578,7 +579,7 @@ export default function LlmCosts({ currentUser }) {
               ))}
             </div>
 
-            <div style={{ position: 'relative', width: '210px' }}>
+            <div className="mobile-full-width" style={{ position: 'relative', width: '210px', flex: '1 1 200px' }}>
               <Search size={13} style={{ position: 'absolute', left: '10px', top: '8px', color: '#94a3b8' }} />
               <input
                 type="text"
@@ -599,8 +600,8 @@ export default function LlmCosts({ currentUser }) {
           </div>
         </div>
 
-        <div style={{ overflowX: 'auto', maxHeight: '420px' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+        <div className="table-scroll-x" style={{ maxHeight: '420px' }}>
+          <table style={{ width: '100%', minWidth: '680px', borderCollapse: 'collapse', fontSize: '12px' }}>
             <thead style={{ position: 'sticky', top: 0, backgroundColor: '#ffffff', zIndex: 1 }}>
               <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#64748b', textAlign: 'left' }}>
                 <th style={{ padding: '8px', fontWeight: 700 }}>Datum & Tijd</th>
@@ -671,7 +672,7 @@ export default function LlmCosts({ currentUser }) {
 
       {/* DataForSEO Top-up / Invoice Modal */}
       {showInvoiceModal && (
-        <div style={{
+        <div className="modal-overlay-responsive" style={{
           position: 'fixed',
           inset: 0,
           backgroundColor: 'rgba(15, 23, 42, 0.55)',

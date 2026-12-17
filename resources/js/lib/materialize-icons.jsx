@@ -102,6 +102,7 @@ export const LockKeyhole = createMaterialIcon('lock');
 export const LogOut = createMaterialIcon('logout');
 export const Mail = createMaterialIcon('mail');
 export const Megaphone = createMaterialIcon('campaign');
+export const Menu = createMaterialIcon('menu');
 export const MessageSquare = createMaterialIcon('chat_bubble_outline');
 export const Minus = createMaterialIcon('remove');
 export const NewReleases = createMaterialIcon('new_releases');

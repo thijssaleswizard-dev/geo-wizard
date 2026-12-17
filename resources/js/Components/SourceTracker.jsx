@@ -369,7 +369,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
 
     if (!activeDom && detailLoading) {
       return (
-        <div className="fade-in" style={{ padding: '32px 36px 64px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
+        <div className="fade-in page-shell" style={{ padding: '32px 36px 64px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
           <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
               <button type="button" onClick={closeDomainPage} style={outlineButtonStyle}>
@@ -388,7 +388,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
 
     if (!activeDom) {
       return (
-        <div className="fade-in" style={{ padding: '32px 36px 64px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
+        <div className="fade-in page-shell" style={{ padding: '32px 36px 64px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
           <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
               <button type="button" onClick={closeDomainPage} style={outlineButtonStyle}>
@@ -417,7 +417,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
     const allPrompts = activeDom.prompts || [];
 
     return (
-      <div className="fade-in" style={{
+      <div className="fade-in page-shell" style={{
         padding: '28px 36px 64px',
         backgroundColor: '#F6F6F9',
         minHeight: '100%',
@@ -449,9 +449,8 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
           </div>
 
           {/* Domain header card */}
-          <div style={{
+          <div className="card" style={{
             ...cardStyle,
-            padding: '22px 24px',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -474,7 +473,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
               </div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em' }}>
+                  <h1 style={{ margin: 0, fontSize: 'clamp(19px, 4vw, 24px)', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em', wordBreak: 'break-all' }}>
                     {activeDom.domain}
                   </h1>
                   {activeDom.isOwned && (
@@ -563,7 +562,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
           )}
 
           {/* 4 KPI cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '14px' }}>
             <div style={{ ...cardStyle, padding: '18px 20px' }}>
               <div style={{ fontSize: '13px', color: '#5E5C6E' }}>Keer geciteerd</div>
               <div style={{ fontSize: '28px', fontWeight: 600, color: '#1C1B22', marginTop: '6px', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
@@ -615,7 +614,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
                 Hoe vaak elke AI-zoekmachine naar {activeDom.domain} verwijst en hoe vaak {brandLabel} in die antwoorden voorkomt.
               </p>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '12px' }}>
               {(activeDom.engines || []).map((e) => (
                 <div key={e.id} style={{
                   padding: '14px 16px',
@@ -921,7 +920,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
                 </p>
               </div>
               {allPages.length > 6 && (
-                <div style={{ position: 'relative', width: '260px' }}>
+                <div className="mobile-full-width" style={{ position: 'relative', width: '260px' }}>
                   <Search size={15} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: '#8C8A99' }} />
                   <input
                     type="text"
@@ -1041,7 +1040,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
   }
 
   return (
-    <div className="fade-in" style={{
+    <div className="fade-in page-shell" style={{
       padding: '32px 36px 64px',
       backgroundColor: '#F6F6F9',
       minHeight: '100%',
@@ -1052,8 +1051,8 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
 
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
-            <h1 style={{ margin: 0, fontSize: '28px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em' }}>
+          <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+            <h1 style={{ margin: 0, fontSize: 'clamp(22px, 4vw, 28px)', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em' }}>
               Source tracker
             </h1>
             <p style={{ margin: '6px 0 0 0', fontSize: '14px', color: '#5E5C6E', lineHeight: 1.45 }}>
@@ -1219,7 +1218,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
 
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: '14px', flexWrap: 'wrap' }}>
               {keywordsList.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '240px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 'min(100%, 240px)', flex: '1 1 220px' }}>
                   <span style={{ fontSize: '12.5px', fontWeight: 500, color: '#5E5C6E' }}>Zoekterm</span>
                   <select
                     value={keywordId}
@@ -1269,7 +1268,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
         ) : (
           <>
             {/* KPI strip */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px', opacity: loading ? 0.6 : 1, transition: 'opacity 0.15s ease' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '14px', opacity: loading ? 0.6 : 1, transition: 'opacity 0.15s ease' }}>
               {[
                 { label: 'Totaal citaties', value: fmtNum(summary.totalCitations), sub: `in ${fmtNum(summary.answersWithCitations)} AI-antwoorden met bronnen` },
                 { label: 'Unieke domeinen', value: fmtNum(summary.uniqueDomains), sub: `${fmtNum(summary.uniquePages)} verschillende pagina's` },
@@ -1287,9 +1286,9 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
             </div>
 
             {/* Categories & Content types */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '16px', opacity: loading ? 0.6 : 1 }}>
-              <div style={{ ...cardStyle, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: '16px', opacity: loading ? 0.6 : 1 }}>
+              <div className="card" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '6px' }}>
                   <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#1C1B22' }}>Broncategorieën</h2>
                   <span style={{ fontSize: '12.5px', color: '#6B6979' }}>op basis van citaties</span>
                 </div>
@@ -1307,7 +1306,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
                     />
                   ))}
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '28px', rowGap: '7px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', columnGap: '20px', rowGap: '7px' }}>
                   {categoryAgg.map((c) => {
                     const active = categoryFilter === c.key;
                     return (
@@ -1346,18 +1345,18 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
                 </div>
               </div>
 
-              <div style={{ ...cardStyle, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <div className="card" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '6px' }}>
                   <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#1C1B22' }}>Contenttypes</h2>
                   <span style={{ fontSize: '12.5px', color: '#6B6979' }}>top {fmtNum(summary.topPagesCount)} geciteerde pagina&apos;s</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '28px', flexWrap: 'wrap', flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '24px', flexWrap: 'wrap', flex: 1 }}>
                   <DonutChart
                     segments={(data?.contentTypes || []).map((ct) => ({ key: ct.key, label: ct.label, value: ct.count, color: ct.color }))}
                     centerTop={fmtNum(summary.topPagesCount)}
                     centerBottom="pagina's"
                   />
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minWidth: '200px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: '1 1 180px', minWidth: 0 }}>
                     {(data?.contentTypes || []).map((ct) => (
                       <div key={ct.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '13px', color: '#2B2A33' }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
@@ -1383,7 +1382,7 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
                     </p>
                   </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))', gap: '10px' }}>
                   {data.engines.map((eng) => {
                     const active = engineFilter.includes(eng.id);
                     return (
@@ -1444,16 +1443,16 @@ export default function SourceTracker({ currentUser, activeWorkspace }) {
                     Websites waar AI-modellen naar verwijzen in hun antwoorden. Klik op een domein om de detailpagina met alle pagina&apos;s, prompts en AI-antwoorden te openen.
                   </p>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div className="mobile-full-width" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <select
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value)}
-                    style={{ height: '36px', padding: '0 12px', borderRadius: '10px', border: '1px solid #DAD8E5', fontSize: '13px', backgroundColor: '#FFFFFF', color: '#1C1B22' }}
+                    style={{ height: '36px', padding: '0 12px', borderRadius: '10px', border: '1px solid #DAD8E5', fontSize: '13px', backgroundColor: '#FFFFFF', color: '#1C1B22', flex: '1 1 160px' }}
                   >
                     <option value="all">Alle categorieën</option>
                     {(data?.categoriesMeta || []).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
                   </select>
-                  <div style={{ position: 'relative', width: '240px' }}>
+                  <div style={{ position: 'relative', flex: '1 1 200px', minWidth: '180px' }}>
                     <Search size={15} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: '#8C8A99' }} />
                     <input
                       type="text"

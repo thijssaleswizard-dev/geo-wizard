@@ -94,21 +94,20 @@ export default function ResetPassword({ token, email: initialEmail = '', isInvit
 
   return (
     <div style={{
-      width: '100vw',
-      minHeight: '100vh',
+      width: '100%',
+      minHeight: '100dvh',
       backgroundColor: '#F6F6F9',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: '36px 20px',
-      overflowY: 'auto',
+      padding: '24px 14px',
       boxSizing: 'border-box',
       gap: '20px'
     }}>
       <Head title={isInvite ? 'Wachtwoord instellen - GEO-Wizard' : 'Nieuw wachtwoord - GEO-Wizard'} />
 
-      <div className="fade-in" style={{
+      <div className="fade-in auth-card-responsive" style={{
         width: '100%',
         maxWidth: '430px',
         backgroundColor: '#FFFFFF',

@@ -1,8 +1,58 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   FileText, Download, ExternalLink, RefreshCw, Loader2,
   X, Check, SlidersHorizontal, TrendingUp, TrendingDown, Minus
 } from 'lucide-react';
+
+const ResponsiveSlideFrame = ({ children }) => {
+  const outerRef = useRef(null);
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    const el = outerRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth || 960;
+      setScale(Math.min(1, w / 960));
+    };
+    update();
+    let ro;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(update);
+      ro.observe(el);
+    } else {
+      window.addEventListener('resize', update);
+    }
+    return () => {
+      if (ro) ro.disconnect();
+      else window.removeEventListener('resize', update);
+    };
+  }, []);
+
+  return (
+    <div
+      ref={outerRef}
+      style={{
+        width: '100%',
+        maxWidth: '960px',
+        height: `${Math.round(540 * scale)}px`,
+        position: 'relative',
+        flexShrink: 0
+      }}
+    >
+      <div
+        style={{
+          width: '960px',
+          height: '540px',
+          transform: `scale(${scale})`,
+          transformOrigin: 'top left'
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+};
 
 const SalesWizardSlideLogo = ({ white = false, height = 24 }) => (
   <img
@@ -18,24 +68,23 @@ const SalesWizardSlideLogo = ({ white = false, height = 24 }) => (
 );
 
 const SlideChrome = ({ pageNum, totalPagesLabel, reportTitle, periodLabel, title, subtitle, children }) => (
-  <div style={{
-    width: '100%',
-    maxWidth: '960px',
-    aspectRatio: '16 / 9',
-    minHeight: '540px',
-    backgroundColor: '#ffffff',
-    borderRadius: '10px',
-    boxShadow: '0 8px 30px rgba(17, 24, 39, 0.09)',
-    border: '1px solid #e5e7eb',
-    position: 'relative',
-    overflow: 'hidden',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-    padding: '22px 54px 18px 54px',
-    boxSizing: 'border-box',
-    flexShrink: 0
-  }}>
+  <ResponsiveSlideFrame>
+    <div style={{
+      width: '960px',
+      height: '540px',
+      backgroundColor: '#ffffff',
+      borderRadius: '10px',
+      boxShadow: '0 8px 30px rgba(17, 24, 39, 0.09)',
+      border: '1px solid #e5e7eb',
+      position: 'relative',
+      overflow: 'hidden',
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'space-between',
+      padding: '22px 54px 18px 54px',
+      boxSizing: 'border-box',
+      flexShrink: 0
+    }}>
     {/* Top Brand Bar */}
     <div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '6px' }}>
@@ -77,7 +126,8 @@ const SlideChrome = ({ pageNum, totalPagesLabel, reportTitle, periodLabel, title
       <span>SalesWizard · {reportTitle} GEO rapportage {periodLabel}</span>
       <span>pagina {pageNum}{totalPagesLabel ? ` / ${totalPagesLabel}` : ''}</span>
     </div>
-  </div>
+    </div>
+  </ResponsiveSlideFrame>
 );
 
 export default function PromptReport({
@@ -211,24 +261,23 @@ export default function PromptReport({
     let pageNum = 0;
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '28px', width: '100%' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px', width: '100%' }}>
         {/* SLIDE 1: COVER */}
-        <div style={{
-          width: '100%',
-          maxWidth: '960px',
-          aspectRatio: '16 / 9',
-          minHeight: '540px',
-          backgroundColor: '#3E008D',
-          borderRadius: '10px',
-          boxShadow: '0 10px 35px rgba(62, 0, 141, 0.28)',
-          position: 'relative',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          color: '#ffffff',
-          flexShrink: 0
-        }}>
+        <ResponsiveSlideFrame>
+          <div style={{
+            width: '960px',
+            height: '540px',
+            backgroundColor: '#3E008D',
+            borderRadius: '10px',
+            boxShadow: '0 10px 35px rgba(62, 0, 141, 0.28)',
+            position: 'relative',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            color: '#ffffff',
+            flexShrink: 0
+          }}>
           <div style={{ padding: '32px 60px 0 60px' }}>
             <SalesWizardSlideLogo white={true} height={30} />
           </div>
@@ -264,7 +313,8 @@ export default function PromptReport({
             <div><span style={{ display: 'inline-block', width: '105px', color: '#D8C7F5' }}>Door:</span> {meta.author}</div>
             <div><span style={{ display: 'inline-block', width: '105px', color: '#D8C7F5' }}>Gemaakt:</span> {meta.createdDate}</div>
           </div>
-        </div>
+          </div>
+        </ResponsiveSlideFrame>
 
         {/* SLIDE 2: KERNCIJFERS */}
         {activeSec.kpis && (() => {
@@ -687,26 +737,26 @@ export default function PromptReport({
         })()}
 
         {/* LAATSTE SLIDE: BACKCOVER */}
-        <div style={{
-          width: '100%',
-          maxWidth: '960px',
-          aspectRatio: '16 / 9',
-          minHeight: '540px',
-          backgroundColor: '#3E008D',
-          borderRadius: '10px',
-          boxShadow: '0 10px 35px rgba(62, 0, 141, 0.28)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#ffffff',
-          flexShrink: 0
-        }}>
-          <div style={{ fontSize: '28px', fontWeight: 800, color: '#ffffff', letterSpacing: '0.4px' }}>
-            www.saleswizard.nl
+        <ResponsiveSlideFrame>
+          <div style={{
+            width: '960px',
+            height: '540px',
+            backgroundColor: '#3E008D',
+            borderRadius: '10px',
+            boxShadow: '0 10px 35px rgba(62, 0, 141, 0.28)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#ffffff',
+            flexShrink: 0
+          }}>
+            <div style={{ fontSize: '28px', fontWeight: 800, color: '#ffffff', letterSpacing: '0.4px' }}>
+              www.saleswizard.nl
+            </div>
+            <div style={{ width: '74px', height: '5px', backgroundColor: '#3CC896', marginTop: '14px' }} />
           </div>
-          <div style={{ width: '74px', height: '5px', backgroundColor: '#3CC896', marginTop: '14px' }} />
-        </div>
+        </ResponsiveSlideFrame>
       </div>
     );
   };
@@ -735,11 +785,10 @@ export default function PromptReport({
   };
 
   const renderSettingsCard = () => (
-    <div style={{
+    <div className="card" style={{
       backgroundColor: '#FFFFFF',
       border: '1px solid #E6E5EE',
       borderRadius: '12px',
-      padding: '20px 24px',
       display: 'flex',
       flexDirection: 'column',
       gap: '18px',
@@ -749,7 +798,7 @@ export default function PromptReport({
       {/* Top Row: Text / Keyword Filters */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))',
         gap: '14px'
       }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -858,7 +907,7 @@ export default function PromptReport({
 
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 205px), 1fr))',
           gap: '8px'
         }}>
           {reportSectionOptions.map(item => {
@@ -1059,7 +1108,7 @@ export default function PromptReport({
         <div style={{
           backgroundColor: '#FFFFFF',
           borderBottom: '1px solid #E6E5EE',
-          padding: '14px 28px',
+          padding: '12px 18px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -1094,7 +1143,7 @@ export default function PromptReport({
           {renderActionButtons()}
         </div>
 
-        <div style={{
+        <div className="page-shell" style={{
           flex: 1,
           overflowY: 'auto',
           backgroundColor: '#F6F6F9',
@@ -1110,7 +1159,7 @@ export default function PromptReport({
   }
 
   return (
-    <div className="fade-in" style={{
+    <div className="fade-in page-shell" style={{
       padding: '32px 36px 64px',
       backgroundColor: '#F6F6F9',
       minHeight: '100%',
@@ -1127,10 +1176,10 @@ export default function PromptReport({
       }}>
         {/* Page Header matching Dashboard Style */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-          <div>
+          <div style={{ flex: '1 1 240px', minWidth: 0 }}>
             <h1 style={{
               margin: 0,
-              fontSize: '28px',
+              fontSize: 'clamp(22px, 4vw, 28px)',
               fontWeight: 600,
               color: '#1C1B22',
               letterSpacing: '-0.02em',

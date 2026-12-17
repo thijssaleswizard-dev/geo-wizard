@@ -393,7 +393,14 @@ export default function WalkthroughGuide({
           el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } catch (e) {}
         const rect = el.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
+        if (
+          rect.width > 0 &&
+          rect.height > 0 &&
+          rect.right > 0 &&
+          rect.left < window.innerWidth &&
+          rect.bottom > 0 &&
+          rect.top < window.innerHeight
+        ) {
           setTargetRect({
             top: rect.top,
             left: rect.left,
@@ -465,12 +472,12 @@ export default function WalkthroughGuide({
 
     const viewportW = window.innerWidth;
     const viewportH = window.innerHeight;
-    const cardW = 340;
-    const cardH = 180;
+    const cardW = Math.min(340, viewportW - 24);
+    const cardH = 190;
 
-    if (targetRect.left < 280 && targetRect.right < 340) {
-      const topPos = Math.max(20, Math.min(viewportH - cardH - 20, targetRect.top));
-      const leftPos = Math.min(viewportW - cardW - 20, targetRect.right + 16);
+    if (viewportW > 768 && targetRect.left < 280 && targetRect.right < 340) {
+      const topPos = Math.max(16, Math.min(viewportH - cardH - 16, targetRect.top));
+      const leftPos = Math.min(viewportW - cardW - 16, targetRect.right + 16);
       return {
         top: `${topPos}px`,
         left: `${leftPos}px`,
@@ -481,11 +488,11 @@ export default function WalkthroughGuide({
     const spaceBelow = viewportH - targetRect.bottom;
     const topPos = spaceBelow > cardH + 20
       ? targetRect.bottom + 12
-      : Math.max(20, targetRect.top - cardH - 12);
+      : Math.max(16, targetRect.top - cardH - 12);
 
     const leftPos = Math.max(
-      20,
-      Math.min(viewportW - cardW - 20, targetRect.left)
+      12,
+      Math.min(viewportW - cardW - 12, targetRect.left)
     );
 
     return {
@@ -681,6 +688,7 @@ export default function WalkthroughGuide({
       {/* 2. HELP EN LEGENDA MODAL */}
       {isGuideOpen && (
         <div
+          className="modal-overlay-responsive"
           style={{
             position: 'fixed',
             inset: 0,
@@ -700,7 +708,7 @@ export default function WalkthroughGuide({
             style={{
               width: '100%',
               maxWidth: '760px',
-              maxHeight: '86vh',
+              maxHeight: '88dvh',
               backgroundColor: '#FFFFFF',
               borderRadius: '14px',
               boxShadow: '0 20px 44px rgba(28, 27, 34, 0.16)',
@@ -712,10 +720,11 @@ export default function WalkthroughGuide({
           >
             {/* Header */}
             <div style={{
-              padding: '18px 24px 16px',
+              padding: '16px 18px',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
+              gap: '12px',
               borderBottom: '1px solid #E6E5EE'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '11px' }}>
@@ -774,11 +783,11 @@ export default function WalkthroughGuide({
               alignItems: 'center',
               flexWrap: 'wrap',
               gap: '8px',
-              padding: '8px 24px 0',
+              padding: '8px 18px 0',
               backgroundColor: '#FFFFFF',
               borderBottom: '1px solid #E6E5EE'
             }}>
-              <div style={{ display: 'flex', gap: '18px' }}>
+              <div className="tabs-scroll" style={{ display: 'flex', gap: '16px', maxWidth: '100%' }}>
                 {[
                   { id: 'begrippen', label: 'Legenda en begrippen' },
                   { id: 'pakketten', label: 'Pakketten' },
@@ -801,6 +810,8 @@ export default function WalkthroughGuide({
                         color: active ? '#1C1B22' : '#6B6979',
                         fontWeight: active ? 600 : 500,
                         fontSize: '13.5px',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
                         cursor: 'pointer'
                       }}
                     >
@@ -861,7 +872,7 @@ export default function WalkthroughGuide({
 
             {/* Content Body */}
             <div style={{
-              padding: '20px 24px',
+              padding: '16px 18px',
               display: 'flex',
               flexDirection: 'column',
               gap: '18px',
@@ -901,10 +912,10 @@ export default function WalkthroughGuide({
                             borderTop: sIdx > 0 ? '1px solid #EEEDF3' : 'none'
                           }}
                         >
-                          <div style={{ minWidth: '210px', paddingTop: '2px' }}>
+                          <div style={{ minWidth: 'min(100%, 200px)', paddingTop: '2px' }}>
                             {st.badge}
                           </div>
-                          <div style={{ flex: 1, minWidth: '240px', fontSize: '12.5px', color: '#5E5C6E', lineHeight: 1.55 }}>
+                          <div style={{ flex: '1 1 200px', minWidth: 0, fontSize: '12.5px', color: '#5E5C6E', lineHeight: 1.55 }}>
                             {st.meaning}
                           </div>
                         </div>
@@ -957,7 +968,7 @@ export default function WalkthroughGuide({
               )}
 
               {guideSection === 'pakketten' && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '12px' }}>
                   {[
                     { name: 'AI Starter', kws: '5 zoektermen', prompts: '15 prompts', price: '€ 195 / mnd' },
                     { name: 'AI Pro', kws: '10 zoektermen', prompts: '30 prompts', price: '€ 350 / mnd' },
@@ -1067,12 +1078,14 @@ export default function WalkthroughGuide({
 
             {/* Footer */}
             <div style={{
-              padding: '13px 24px',
+              padding: '12px 18px',
               borderTop: '1px solid #E6E5EE',
               backgroundColor: '#FFFFFF',
               display: 'flex',
               justifyContent: 'space-between',
-              alignItems: 'center'
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '8px'
             }}>
               <button
                 type="button"

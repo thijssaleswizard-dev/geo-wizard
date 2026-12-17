@@ -2,6 +2,23 @@ import React from 'react';
 
 const RELEASES = [
   {
+    version: 'v2.9.2',
+    date: '17 december 2026',
+    nieuw: [
+      'Volledig mobiel- en tabletvriendelijke applicatie: GEO Wizard past zich nu automatisch aan op smartphones (vanaf 320px) en tablets, terwijl de vertrouwde desktopweergave boven 1024px behouden blijft.',
+      'Uitschuifbaar mobiel navigatiemenu (drawer): op kleinere schermen klapt de zijbalk in en open je deze via de nieuwe hamburger-knop linksboven, compleet met backdrop-overlay, sluitknop en automatisch sluiten bij het kiezen van een pagina of project.',
+      'Proportioneel meeschalende 16:9 rapportage-slides: de presentatieslides in de Rapportage-weergave schalen nu automatisch in beeldverhouding mee zodat ze ook op een telefoon als strakke 16:9-slides worden getoond.'
+    ],
+    verbeterd: [
+      'Gestapelde mobiele kaarten voor prompts en projecten: brede promptrijen en projectkaarten schakelen op smalle schermen automatisch over naar overzichtelijke kaarten zonder dat kolommen tegen elkaar drukken.',
+      'Dynamische SVG-grafieken en aanraakvriendelijke tooltips: de grafieken "Ontwikkeling over tijd" passen hun canvas en X-aslabels aan op mobiel voor scherpe leesbaarheid, en alle ?-tooltips openen nu ook bij aantikken (tap).',
+      'Compacte topbar, horizontaal scrollbare subtabs/datatabellen en geoptimaliseerde modals, rondleiding-popups en inlog-/uitnodigingsschermen (inclusief iOS-zoombeveiliging op invoervelden).'
+    ],
+    opgelost: [
+      'Scrollprobleem op mobiele inlog- en wachtwoord-instelschermen bij geopend schermtoetsenbord opgelost (via 100dvh en verbeterde pagina-overflow).'
+    ]
+  },
+  {
     version: 'v2.9.1',
     date: '16 december 2026',
     nieuw: [
@@ -164,11 +181,11 @@ export default function WhatsNew({ currentUser }) {
   }
 
   return (
-    <div className="fade-in" style={{ padding: '32px 36px 64px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
+    <div className="fade-in page-shell" style={{ padding: '32px 36px 64px', backgroundColor: '#F6F6F9', minHeight: '100%' }}>
       <div style={{ maxWidth: '820px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '22px' }}>
 
         <div>
-          <h2 style={{ fontSize: '28px', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em', margin: 0 }}>
+          <h2 style={{ fontSize: 'clamp(22px, 4vw, 28px)', fontWeight: 600, color: '#1C1B22', letterSpacing: '-0.02em', margin: 0 }}>
             What&apos;s new
           </h2>
           <p style={{ fontSize: '14px', color: '#5E5C6E', margin: '6px 0 0 0' }}>
@@ -180,11 +197,11 @@ export default function WhatsNew({ currentUser }) {
           {RELEASES.map((rel) => (
             <div
               key={rel.version}
+              className="card"
               style={{
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '16px',
-                padding: '22px 24px',
                 borderRadius: '12px',
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #E6E5EE'
