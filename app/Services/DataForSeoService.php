@@ -293,6 +293,31 @@ class DataForSeoService
             }
         }
 
+        // Last attempt for Google AI Overviews: DataForSEO's Google SERP scraper returns intermittent
+        // 40101 "Internal SE Server Error" (~25-35% of requests). When both the primary request and the retry
+        // failed, try once more with a mobile device profile, which is routed through a different scraper path.
+        if (isset($specs['aioverviews']) && $this->shouldFallbackOrRetry('aioverviews', $specs['aioverviews'], $responses['aioverviews'] ?? null)) {
+            $lastSpec = $specs['aioverviews'];
+            $lastSpec['isBrowserScraper'] = false;
+            $lastSpec['payload'][0]['device'] = 'mobile';
+            $lastSpec['payload'][0]['load_async_ai_overview'] = true;
+            unset($lastSpec['payload'][0]['resolve_poisoned_results']);
+            GeoLog::info("⚠️ [DATAFORSEO FALLBACK] Google AI Overviews: laatste poging met mobiel profiel...");
+            $lastStart = microtime(true);
+            try {
+                $responses['aioverviews'] = Http::withBasicAuth($login, $password)
+                    ->acceptJson()
+                    ->asJson()
+                    ->connectTimeout(10)
+                    ->timeout($fallbackTimeout)
+                    ->post($baseUrl . $lastSpec['endpoint'], $lastSpec['payload']);
+            } catch (\Throwable $e) {
+                $responses['aioverviews'] = $e;
+            }
+            $specs['aioverviews'] = $lastSpec;
+            $engineLatencies['aioverviews'] = (int) round((microtime(true) - $lastStart) * 1000);
+        }
+
         foreach ($specs as $key => $spec) {
             $resp = $responses[$key] ?? null;
             $reqDurationMs = $engineLatencies[$key] ?? $poolDurationMs;
@@ -445,8 +470,11 @@ class DataForSeoService
         // Standard transient retry for aioverviews / aimode / perplexity / claude
         $retrySpec = $primarySpec;
         $retrySpec['isBrowserScraper'] = false;
-        if ($key === 'aioverviews' && isset($retrySpec['payload'][0]['load_async_ai_overview'])) {
-            unset($retrySpec['payload'][0]['load_async_ai_overview']);
+        if ($key === 'aioverviews') {
+            // Retrying the identical request fails the same way (40101 Internal SE Server Error).
+            // Dropping poisoned-result resolution reliably succeeds. Keep load_async_ai_overview: without it
+            // Google often omits the (asynchronously loaded) AI Overview, which would be reported as "no AI Overview".
+            unset($retrySpec['payload'][0]['resolve_poisoned_results']);
         }
         return $retrySpec;
     }
@@ -896,6 +924,19 @@ class DataForSeoService
                 'error' => null,
                 'costUsd' => $costUsd,
                 'result' => [],
+            ];
+        }
+
+        // 40106 "Task completed with partial results": DataForSEO still returns the pages it did retrieve
+        // (often including the ai_overview block). Use that data instead of discarding the whole measurement.
+        if ($taskCode === 40106 && !empty($task['result'][0]['items']) && is_array($task['result'][0])) {
+            return [
+                'ok' => true,
+                'partial' => true,
+                'statusCode' => $taskCode,
+                'error' => null,
+                'costUsd' => $costUsd,
+                'result' => $task['result'][0],
             ];
         }
 

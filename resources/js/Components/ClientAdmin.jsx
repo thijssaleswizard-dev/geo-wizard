@@ -153,7 +153,7 @@ const ToggleSwitch = ({ checked, onChange, disabled = false, locked = false, tit
 const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size = 20, style = {} }) => {
   const [error, setError] = React.useState(false);
   const cleanDomain = (domain || '').toLowerCase().replace('https://', '').replace('http://', '').replace('www.', '').split('/')[0].split('?')[0].trim();
-  const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(cleanDomain)}&sz=${size * 2}`;
+  const faviconUrl = `/favicon-proxy?domain=${encodeURIComponent(cleanDomain)}&sz=${size * 2}`;
 
   React.useEffect(() => {
     setError(false);

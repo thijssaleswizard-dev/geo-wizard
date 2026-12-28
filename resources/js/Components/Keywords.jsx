@@ -220,7 +220,7 @@ const renderEngineBadgeIcon = (engineId, size = 13, extraStyle = {}) => {
   const domain = ENGINE_FAVICON_DOMAINS[engineId] || 'google.com';
   return (
     <img
-      src={`https://www.google.com/s2/favicons?domain=${domain}&sz=48`}
+      src={`/favicon-proxy?domain=${encodeURIComponent(domain)}&sz=48`}
       alt={engineId}
       style={{
         width: size,
@@ -1281,7 +1281,7 @@ const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size =
     );
   }
 
-  const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(cleanDomain)}&sz=${size * 2}`;
+  const faviconUrl = `/favicon-proxy?domain=${encodeURIComponent(cleanDomain)}&sz=${size * 2}`;
 
   return (
     <img
@@ -5008,7 +5008,7 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
                   ].filter(e => !enabledEngines || enabledEngines[e.id] !== false).map((e, idx) => (
                     <img
                       key={idx}
-                      src={`https://www.google.com/s2/favicons?domain=${e.domain}&sz=48`}
+                      src={`/favicon-proxy?domain=${encodeURIComponent(e.domain)}&sz=48`}
                       alt={e.name}
                       title={e.name}
                       style={{ width: '18px', height: '18px', borderRadius: '4px', objectFit: 'contain' }}

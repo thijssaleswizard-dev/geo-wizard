@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FaviconController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -8,6 +9,7 @@ use Inertia\Inertia;
 
 Route::get('/', [DashboardController::class, 'index'])->name('home');
 Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+Route::get('/favicon-proxy', [FaviconController::class, 'show'])->middleware('throttle:300,1')->name('favicon.proxy');
 
 
 Route::middleware('auth')->group(function () {
