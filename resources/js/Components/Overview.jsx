@@ -38,7 +38,7 @@ const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size =
     );
   }
 
-  const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(cleanDomain)}&sz=${size * 2}`;
+  const faviconUrl = `/favicon-proxy?domain=${encodeURIComponent(cleanDomain)}&sz=${size * 2}`;
 
   return (
     <img 

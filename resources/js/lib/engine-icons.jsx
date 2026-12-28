@@ -90,7 +90,7 @@ export function DomainFavicon({ domain, size = 18, label, style = {} }) {
 
   return (
     <img
-      src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(clean)}&sz=${size * 2}`}
+      src={`/favicon-proxy?domain=${encodeURIComponent(clean)}&sz=${size * 2}`}
       alt=""
       onError={() => setFailed(true)}
       style={{

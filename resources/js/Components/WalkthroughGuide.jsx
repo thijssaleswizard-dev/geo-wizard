@@ -39,7 +39,7 @@ const renderMiniAiIcon = (id, domain, size = 12, muted = false) => {
   }
   return (
     <img
-      src={`https://www.google.com/s2/favicons?domain=${domain}&sz=48`}
+      src={`/favicon-proxy?domain=${encodeURIComponent(domain)}&sz=48`}
       alt=""
       style={{
         width: size,
