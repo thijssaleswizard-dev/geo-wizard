@@ -190,6 +190,7 @@ class Project extends Model
             'auto_sync' => (bool) $this->auto_sync,
             'auto_sync_enabled_by' => $this->auto_sync && $this->auto_sync_enabled_by ? (int) $this->auto_sync_enabled_by : null,
             'auto_sync_enabled_by_name' => $this->auto_sync ? ($enabler?->name ?: null) : null,
+            'auto_sync_enabled_by_email' => $this->auto_sync ? ($enabler?->email ?: null) : null,
             'can_disable_auto_sync' => $this->canUserDisableAutoSync($viewer, $fallbackRole),
             'last_auto_synced_at' => $this->last_auto_synced_at?->toIso8601String(),
             'last_measured_at' => $ref?->toIso8601String(),

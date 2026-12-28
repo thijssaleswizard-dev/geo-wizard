@@ -5873,6 +5873,11 @@ export default function Keywords({ currentUser, activeWorkspace, activeClient, e
               Hoe vaak AI-assistenten {workspaceDisplay} noemen
               {latestDateFormatted ? ` · laatste meting ${latestDateFormatted}` : ''}
               {baselineDateFormatted ? ` · 0-meting ${baselineDateFormatted}` : ''}
+              {!isReadOnly && activeClient?.auto_sync && (
+                <span style={{ color: '#440099', fontWeight: 500 }}>
+                  {` · Auto-sync aan${activeClient.auto_sync_enabled_by_name ? ` (door ${activeClient.auto_sync_enabled_by_name})` : ''}`}
+                </span>
+              )}
             </p>
           </div>
 

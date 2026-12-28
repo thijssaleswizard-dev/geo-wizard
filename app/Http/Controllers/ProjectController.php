@@ -32,9 +32,7 @@ class ProjectController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $authUser = $request->user();
-        $userId = $authUser?->id ?? $request->query('userId');
-        $dbUser = $authUser ?: ($userId ? User::find((int) $userId) : null);
+        $dbUser = $this->resolveActingUser($request);
         $role = strtolower(trim((string) ($dbUser?->role ?? $request->query('role') ?? '')));
 
         $query = Project::query()->withCount(['keywords', 'prompts']);
@@ -139,7 +137,15 @@ class ProjectController extends Controller
 
         $userId = $request->input('userId') ?? $request->query('userId');
         if ($userId) {
-            return User::find((int) $userId);
+            $found = User::find((int) $userId);
+            if ($found) {
+                return $found;
+            }
+        }
+
+        $userEmail = strtolower(trim((string) ($request->input('userEmail') ?? $request->query('userEmail') ?? '')));
+        if ($userEmail !== '') {
+            return User::whereRaw('LOWER(email) = ?', [$userEmail])->first();
         }
 
         return null;

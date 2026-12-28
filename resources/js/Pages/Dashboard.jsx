@@ -146,7 +146,7 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
     const userToUse = activeUser || currentUser;
     if (!userToUse) return;
 
-    fetch(`/api/projects?userId=${userToUse.id}&role=${userToUse.role}`)
+    fetch(`/api/projects?userId=${userToUse.id || ''}&userEmail=${encodeURIComponent(userToUse.email || '')}&role=${userToUse.role || ''}`)
       .then(res => res.json())
       .then(data => {
         if (data.success && data.clients) {

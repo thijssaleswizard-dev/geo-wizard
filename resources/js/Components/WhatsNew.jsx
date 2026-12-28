@@ -8,7 +8,8 @@ const RELEASES = [
       'Eigenaarsbeveiliging op Auto-sync: wanneer je wekelijkse Auto-sync voor een project aanzet, wordt vastgelegd wie deze heeft ingeschakeld en kan alleen die gebruiker óf een beheerder (admin) Auto-sync weer uitschakelen.'
     ],
     verbeterd: [
-      'Vergrendelde Auto-sync status in het projectenoverzicht en op "Project bewerken": collega\'s zien direct een slot-icoon, wie Auto-sync heeft aangezet en een duidelijke toelichting in de ?-tooltip, terwijl overige projectgegevens gewoon bewerkbaar blijven.'
+      'Direct zichtbaar wie Auto-sync heeft aangezet: zowel op elke projectkaart in het projectenoverzicht ("Auto-sync · door ..."), op de pagina "Project bewerken" als bovenin het projectdashboard zie je meteen welke medewerker of beheerder Auto-sync heeft ingeschakeld.',
+      'Vergrendelde Auto-sync status voor andere medewerkers met slot-icoon en duidelijke toelichting in de ?-tooltip, terwijl overige projectgegevens gewoon bewerkbaar blijven.'
     ],
     opgelost: [
       'Auto-sync status en metadata blijven nu ook direct behouden na het verversen van de projectenlijst op de achtergrond.'

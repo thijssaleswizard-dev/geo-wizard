@@ -421,14 +421,24 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [editClient, projectToDelete, closeEditPage]);
 
+  const isCurrentUserAutoSyncOwner = useCallback((clientObj) => {
+    if (!clientObj?.auto_sync || !currentUser) return false;
+    if (currentUser.id && clientObj.auto_sync_enabled_by && Number(currentUser.id) === Number(clientObj.auto_sync_enabled_by)) {
+      return true;
+    }
+    if (currentUser.email && clientObj.auto_sync_enabled_by_email) {
+      return String(currentUser.email).toLowerCase() === String(clientObj.auto_sync_enabled_by_email).toLowerCase();
+    }
+    return false;
+  }, [currentUser]);
+
   const canUserDisableAutoSync = useCallback((clientObj) => {
     if (!clientObj?.auto_sync) return true;
     const role = String(currentUser?.role || '').toLowerCase();
     if (role === 'admin') return true;
     if (role !== 'medewerker') return false;
-    if (!currentUser?.id || !clientObj.auto_sync_enabled_by) return false;
-    return Number(currentUser.id) === Number(clientObj.auto_sync_enabled_by);
-  }, [currentUser]);
+    return isCurrentUserAutoSyncOwner(clientObj);
+  }, [currentUser, isCurrentUserAutoSyncOwner]);
 
   const getAutoSyncLockMessage = (clientObj) => {
     const ownerLabel = clientObj?.auto_sync_enabled_by_name || 'degene die auto-sync heeft ingeschakeld';
@@ -455,6 +465,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
         body: JSON.stringify({
           auto_sync: nextVal,
           userId: currentUser?.id,
+          userEmail: currentUser?.email,
           role: currentUser?.role || 'medewerker'
         })
       });
@@ -474,10 +485,11 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
         setEditClient((prev) => (prev ? { ...prev, ...data.client } : prev));
         setEditAutoSync(Boolean(data.client.auto_sync));
       }
+      const enabledByWho = data.client?.auto_sync_enabled_by_name || currentUser?.name;
       setNoticeBanner({
         type: 'success',
         text: nextVal
-          ? `Wekelijkse auto-sync ingeschakeld voor ${client.company}.`
+          ? `Wekelijkse auto-sync ingeschakeld voor ${client.company}${enabledByWho ? ` (door ${enabledByWho})` : ''}.`
           : `Wekelijkse auto-sync uitgeschakeld voor ${client.company}.`
       });
       setTimeout(() => setNoticeBanner(null), 4500);
@@ -529,6 +541,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           password: editPasswordMode === 'manual' ? editPassword : '',
           send_invite: editPasswordMode === 'invite',
           userId: currentUser?.id,
+          userEmail: currentUser?.email,
           role: currentUser?.role || 'medewerker'
         })
       });
@@ -650,6 +663,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           generate_ai_prompts: generateAiPrompts,
           custom_prompts: customPromptsPayload,
           userId: currentUser?.id,
+          userEmail: currentUser?.email,
           role: currentUser?.role || 'medewerker'
         })
       });
@@ -915,11 +929,11 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                           }}>
                             {editAutoSync ? '1× per week actief' : 'Uitgeschakeld'}
                           </span>
-                          {editDisableLocked && (
+                          {editAutoSync && (
                             <span style={{
                               fontSize: '11px',
                               fontWeight: 600,
-                              padding: '2px 8px',
+                              padding: '2px 9px',
                               borderRadius: '999px',
                               backgroundColor: '#F4F1FD',
                               border: '1px solid #DCD7FA',
@@ -928,8 +942,10 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                               alignItems: 'center',
                               gap: '4px'
                             }}>
-                              <Lock size={11} />
-                              Vergrendeld door {editOwnerLabel}
+                              {editDisableLocked && <Lock size={11} />}
+                              {liveEditClient.auto_sync
+                                ? `Aangezet door ${liveEditClient.auto_sync_enabled_by_name || 'onbekend'}${isCurrentUserAutoSyncOwner(liveEditClient) ? ' (jij)' : ''}`
+                                : `Wordt aangezet door ${currentUser?.name || 'jou'}`}
                             </span>
                           )}
                         </div>
@@ -967,9 +983,14 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                       fontSize: '12.5px',
                       color: '#5E5C6E'
                     }}>
-                      {liveEditClient.auto_sync_enabled_by_name && (
+                      {(liveEditClient.auto_sync_enabled_by_name || (!liveEditClient.auto_sync && currentUser?.name)) && (
                         <span>
-                          Ingeschakeld door: <strong style={{ color: '#1C1B22', fontWeight: 500 }}>{liveEditClient.auto_sync_enabled_by_name}</strong>
+                          Aangezet door:{' '}
+                          <strong style={{ color: '#1C1B22', fontWeight: 500 }}>
+                            {liveEditClient.auto_sync
+                              ? `${liveEditClient.auto_sync_enabled_by_name}${isCurrentUserAutoSyncOwner(liveEditClient) ? ' (jij)' : ''}`
+                              : `${currentUser?.name} (na opslaan)`}
+                          </strong>
                         </span>
                       )}
                       <span>
@@ -1475,23 +1496,50 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                   <div className="project-card-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                     {(() => {
                       const disableLocked = Boolean(client.auto_sync) && !canUserDisableAutoSync(client);
-                      const ownerLabel = client.auto_sync_enabled_by_name || 'een andere medewerker';
+                      const isSelfOwner = isCurrentUserAutoSyncOwner(client);
+                      const ownerName = client.auto_sync_enabled_by_name;
+                      const ownerLabel = ownerName || 'een andere medewerker';
                       return (
                         <div
                           onClick={(e) => e.stopPropagation()}
+                          title={client.auto_sync && ownerName
+                            ? `Auto-sync aangezet door ${ownerName}${client.auto_sync_enabled_by_email ? ` (${client.auto_sync_enabled_by_email})` : ''}`
+                            : undefined}
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '6px',
-                            padding: '4px 9px',
+                            padding: '4px 10px',
                             borderRadius: '999px',
                             backgroundColor: client.auto_sync ? '#FAF9FE' : '#F6F6F9',
-                            border: client.auto_sync ? '1px solid #DCD7FA' : '1px solid #E6E5EE'
+                            border: client.auto_sync ? '1px solid #DCD7FA' : '1px solid #E6E5EE',
+                            maxWidth: '100%'
                           }}
                         >
-                          <span style={{ fontSize: '11.5px', fontWeight: 500, color: client.auto_sync ? '#440099' : '#6B6979', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            {disableLocked && <Lock size={11} style={{ color: '#440099' }} />}
-                            Auto-sync
+                          <span style={{
+                            fontSize: '11.5px',
+                            fontWeight: client.auto_sync ? 600 : 500,
+                            color: client.auto_sync ? '#440099' : '#6B6979',
+                            userSelect: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            minWidth: 0
+                          }}>
+                            {disableLocked && <Lock size={11} style={{ color: '#440099', flexShrink: 0 }} />}
+                            <span style={{ flexShrink: 0 }}>Auto-sync</span>
+                            {client.auto_sync && ownerName && (
+                              <span style={{
+                                fontWeight: 400,
+                                color: '#5E5C6E',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                maxWidth: '165px'
+                              }}>
+                                · door {ownerName}{isSelfOwner ? ' (jij)' : ''}
+                              </span>
+                            )}
                           </span>
                           <InfoTooltip
                             size={12.5}
