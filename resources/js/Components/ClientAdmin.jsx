@@ -104,17 +104,20 @@ const formatDutchDateTime = (iso) => {
   return `${d.getDate()} ${MONTHS_NL_SHORT[d.getMonth()]} ${d.getFullYear()}`;
 };
 
-const ToggleSwitch = ({ checked, onChange, disabled = false, size = 'md' }) => {
+const ToggleSwitch = ({ checked, onChange, disabled = false, locked = false, title, size = 'md' }) => {
   const w = size === 'sm' ? 34 : 42;
   const h = size === 'sm' ? 19 : 24;
   const knob = size === 'sm' ? 15 : 18;
   const pad = size === 'sm' ? 2 : 3;
+  const isBlocked = disabled || locked;
   return (
     <button
       type="button"
       role="switch"
       aria-checked={Boolean(checked)}
+      aria-disabled={isBlocked}
       disabled={disabled}
+      title={title}
       onClick={onChange}
       style={{
         width: `${w}px`,
@@ -124,8 +127,8 @@ const ToggleSwitch = ({ checked, onChange, disabled = false, size = 'md' }) => {
         padding: 0,
         backgroundColor: checked ? '#440099' : '#DAD8E5',
         position: 'relative',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.6 : 1,
+        cursor: isBlocked ? 'not-allowed' : 'pointer',
+        opacity: isBlocked ? 0.52 : 1,
         transition: 'background-color 0.16s ease',
         flexShrink: 0
       }}
@@ -418,9 +421,31 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [editClient, projectToDelete, closeEditPage]);
 
+  const canUserDisableAutoSync = useCallback((clientObj) => {
+    if (!clientObj?.auto_sync) return true;
+    const role = String(currentUser?.role || '').toLowerCase();
+    if (role === 'admin') return true;
+    if (role !== 'medewerker') return false;
+    if (!currentUser?.id || !clientObj.auto_sync_enabled_by) return false;
+    return Number(currentUser.id) === Number(clientObj.auto_sync_enabled_by);
+  }, [currentUser]);
+
+  const getAutoSyncLockMessage = (clientObj) => {
+    const ownerLabel = clientObj?.auto_sync_enabled_by_name || 'degene die auto-sync heeft ingeschakeld';
+    return `Alleen ${ownerLabel} of een beheerder kan auto-sync voor ${clientObj?.company || 'dit project'} uitschakelen.`;
+  };
+
   const handleQuickToggleAutoSync = async (client, e) => {
     if (e) e.stopPropagation();
     if (!client?.id || togglingSyncId === client.id) return;
+    if (client.auto_sync && !canUserDisableAutoSync(client)) {
+      setNoticeBanner({
+        type: 'warning',
+        text: getAutoSyncLockMessage(client)
+      });
+      setTimeout(() => setNoticeBanner(null), 5000);
+      return;
+    }
     const nextVal = !client.auto_sync;
     setTogglingSyncId(client.id);
     try {
@@ -435,7 +460,11 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
       });
       const data = await response.json();
       if (!response.ok || !data.success) {
-        alert(data.error || 'Kon auto-sync niet bijwerken.');
+        setNoticeBanner({
+          type: 'warning',
+          text: data.error || 'Kon auto-sync niet bijwerken.'
+        });
+        setTimeout(() => setNoticeBanner(null), 5000);
         return;
       }
       if (onUpdateClient) {
@@ -699,6 +728,8 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           const nextAutoLabel = nextAutoIsDue
             ? 'Binnen 1 uur (eerstvolgende scheduler-run)'
             : (formatDutchDateTime(liveEditClient.next_auto_sync_at) || '7 dagen na de laatste meting');
+          const editDisableLocked = Boolean(liveEditClient.auto_sync) && !canUserDisableAutoSync(liveEditClient);
+          const editOwnerLabel = liveEditClient.auto_sync_enabled_by_name || 'degene die auto-sync heeft ingeschakeld';
 
           const inputStyle = {
             width: '100%',
@@ -871,6 +902,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                             size={14}
                             title="Wekelijkse Auto-sync (1× per week)"
                             text="Scraped alle actieve prompts en niet-gearchiveerde zoektermen van dit project automatisch elke 7 dagen in alle AI-zoekmachines. De 0-meting en opgebouwde historie blijven behouden. Let op: elke automatische scan verbruikt API-tegoed."
+                            extra="Alleen degene die auto-sync heeft ingeschakeld of een beheerder kan deze weer uitschakelen."
                           />
                           <span style={{
                             fontSize: '11px',
@@ -883,16 +915,42 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                           }}>
                             {editAutoSync ? '1× per week actief' : 'Uitgeschakeld'}
                           </span>
+                          {editDisableLocked && (
+                            <span style={{
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              backgroundColor: '#F4F1FD',
+                              border: '1px solid #DCD7FA',
+                              color: '#440099',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px'
+                            }}>
+                              <Lock size={11} />
+                              Vergrendeld door {editOwnerLabel}
+                            </span>
+                          )}
                         </div>
                         <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#5E5C6E', lineHeight: 1.5 }}>
                           Wanneer deze schakelaar aanstaat, worden alle actieve prompts en zoektermen van dit project automatisch 1× per week opnieuw gescrapet (met behoud van de 0-meting en historie).
+                          {editDisableLocked ? ` Alleen ${editOwnerLabel} of een beheerder kan auto-sync voor dit project uitschakelen.` : ''}
                         </p>
                       </div>
                     </div>
 
                     <ToggleSwitch
                       checked={editAutoSync}
-                      onChange={() => setEditAutoSync((v) => !v)}
+                      locked={editDisableLocked}
+                      title={editDisableLocked ? getAutoSyncLockMessage(liveEditClient) : undefined}
+                      onChange={() => {
+                        if (editDisableLocked) {
+                          setError(getAutoSyncLockMessage(liveEditClient));
+                          return;
+                        }
+                        setEditAutoSync((v) => !v);
+                      }}
                       disabled={loading}
                     />
                   </div>
@@ -909,6 +967,11 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                       fontSize: '12.5px',
                       color: '#5E5C6E'
                     }}>
+                      {liveEditClient.auto_sync_enabled_by_name && (
+                        <span>
+                          Ingeschakeld door: <strong style={{ color: '#1C1B22', fontWeight: 500 }}>{liveEditClient.auto_sync_enabled_by_name}</strong>
+                        </span>
+                      )}
                       <span>
                         Laatste meting: <strong style={{ color: '#1C1B22', fontWeight: 500 }}>{lastMeasuredLabel || 'Nog geen meting'}</strong>
                       </span>
@@ -1410,40 +1473,49 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                   </div>
                 ) : (
                   <div className="project-card-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        padding: '4px 9px',
-                        borderRadius: '999px',
-                        backgroundColor: client.auto_sync ? '#FAF9FE' : '#F6F6F9',
-                        border: client.auto_sync ? '1px solid #DCD7FA' : '1px solid #E6E5EE'
-                      }}
-                    >
-                      <span style={{ fontSize: '11.5px', fontWeight: 500, color: client.auto_sync ? '#440099' : '#6B6979', userSelect: 'none' }}>
-                        Auto-sync
-                      </span>
-                      <InfoTooltip
-                        size={12.5}
-                        title="Wekelijkse Auto-sync (1× per week)"
-                        text="Wanneer ingeschakeld worden alle actieve prompts en zoektermen van dit project automatisch 1× per week (elke 7 dagen) opnieuw gescrapet, met behoud van de 0-meting en historie."
-                        extra={client.auto_sync
-                          ? `Status: Actief · Volgende scan: ${(() => {
-                            const nd = client.next_auto_sync_at ? new Date(client.next_auto_sync_at) : null;
-                            if (nd && !Number.isNaN(nd.getTime()) && nd.getTime() <= Date.now()) return 'binnen 1 uur';
-                            return formatDutchDateTime(client.next_auto_sync_at) || '7 dagen na laatste meting';
-                          })()}`
-                          : 'Status: Uitgeschakeld (alleen handmatig meten)'}
-                      />
-                      <ToggleSwitch
-                        size="sm"
-                        checked={Boolean(client.auto_sync)}
-                        disabled={togglingSyncId === client.id}
-                        onChange={(e) => handleQuickToggleAutoSync(client, e)}
-                      />
-                    </div>
+                    {(() => {
+                      const disableLocked = Boolean(client.auto_sync) && !canUserDisableAutoSync(client);
+                      const ownerLabel = client.auto_sync_enabled_by_name || 'een andere medewerker';
+                      return (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '4px 9px',
+                            borderRadius: '999px',
+                            backgroundColor: client.auto_sync ? '#FAF9FE' : '#F6F6F9',
+                            border: client.auto_sync ? '1px solid #DCD7FA' : '1px solid #E6E5EE'
+                          }}
+                        >
+                          <span style={{ fontSize: '11.5px', fontWeight: 500, color: client.auto_sync ? '#440099' : '#6B6979', userSelect: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            {disableLocked && <Lock size={11} style={{ color: '#440099' }} />}
+                            Auto-sync
+                          </span>
+                          <InfoTooltip
+                            size={12.5}
+                            title="Wekelijkse Auto-sync (1× per week)"
+                            text="Wanneer ingeschakeld worden alle actieve prompts en zoektermen van dit project automatisch 1× per week (elke 7 dagen) opnieuw gescrapet, met behoud van de 0-meting en historie. Uitschakelen kan alleen door degene die auto-sync heeft aangezet of een beheerder."
+                            extra={client.auto_sync
+                              ? `Status: Actief${client.auto_sync_enabled_by_name ? ` (aangezet door ${client.auto_sync_enabled_by_name})` : ''} · Volgende scan: ${(() => {
+                                const nd = client.next_auto_sync_at ? new Date(client.next_auto_sync_at) : null;
+                                if (nd && !Number.isNaN(nd.getTime()) && nd.getTime() <= Date.now()) return 'binnen 1 uur';
+                                return formatDutchDateTime(client.next_auto_sync_at) || '7 dagen na laatste meting';
+                              })()}${disableLocked ? ` · Alleen ${ownerLabel} of een beheerder kan dit uitzetten.` : ''}`
+                              : 'Status: Uitgeschakeld (alleen handmatig meten)'}
+                          />
+                          <ToggleSwitch
+                            size="sm"
+                            checked={Boolean(client.auto_sync)}
+                            disabled={togglingSyncId === client.id}
+                            locked={disableLocked}
+                            title={disableLocked ? getAutoSyncLockMessage(client) : undefined}
+                            onChange={(e) => handleQuickToggleAutoSync(client, e)}
+                          />
+                        </div>
+                      );
+                    })()}
                     <span style={{
                       fontSize: '11.5px',
                       fontWeight: 500,

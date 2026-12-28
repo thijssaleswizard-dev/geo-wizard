@@ -18,12 +18,12 @@ class ProjectAutoSyncTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function createUser(string $role, string $email): User
+    protected function createUser(string $role, string $email, ?string $name = null): User
     {
         $roleModel = Role::firstOrCreate(['name' => $role]);
 
         return User::create([
-            'name' => ucfirst($role),
+            'name' => $name ?? ucfirst($role),
             'email' => $email,
             'email_verified_at' => now(),
             'password' => Hash::make('secret123'),
@@ -87,6 +87,95 @@ class ProjectAutoSyncTest extends TestCase
         ]);
 
         $this->assertFalse($project->fresh()->auto_sync);
+    }
+
+    public function test_only_enabling_user_or_admin_can_disable_auto_sync(): void
+    {
+        $staffOwner = $this->createUser('medewerker', 'thijs@saleswizard.nl', 'Thijs');
+        $otherStaff = $this->createUser('medewerker', 'collega@saleswizard.nl', 'Collega');
+        $admin = $this->createUser('admin', 'admin@saleswizard.nl', 'Beheerder');
+
+        $project = Project::create([
+            'company' => 'vitagroen.nl',
+            'name' => 'Vita Groen',
+            'email' => 'klant@vitagroen.nl',
+            'subscription' => 'AI Pro',
+            'auto_sync' => false,
+        ]);
+
+        // 1. staffOwner turns auto_sync ON
+        $this->patchJson("/api/projects/{$project->id}/auto-sync", [
+            'auto_sync' => true,
+            'userId' => $staffOwner->id,
+        ])->assertOk()->assertJson([
+            'success' => true,
+            'client' => [
+                'auto_sync' => true,
+                'auto_sync_enabled_by' => $staffOwner->id,
+                'auto_sync_enabled_by_name' => 'Thijs',
+                'can_disable_auto_sync' => true,
+            ],
+        ]);
+
+        // Project list shows can_disable_auto_sync = false for otherStaff, true for admin
+        $this->getJson("/api/projects?userId={$otherStaff->id}&role=medewerker")
+            ->assertOk()
+            ->assertJsonPath('clients.0.can_disable_auto_sync', false);
+
+        $this->getJson("/api/projects?userId={$admin->id}&role=admin")
+            ->assertOk()
+            ->assertJsonPath('clients.0.can_disable_auto_sync', true);
+
+        // 2. otherStaff CANNOT turn auto_sync OFF via quick toggle
+        $this->patchJson("/api/projects/{$project->id}/auto-sync", [
+            'auto_sync' => false,
+            'userId' => $otherStaff->id,
+        ])->assertStatus(403);
+        $this->assertTrue($project->fresh()->auto_sync);
+
+        // 3. otherStaff CANNOT turn auto_sync OFF via full edit page PUT
+        $this->putJson("/api/projects/{$project->id}", [
+            'company' => 'vitagroen.nl',
+            'name' => 'Vita Groen',
+            'email' => 'klant@vitagroen.nl',
+            'subscription' => 'AI Pro',
+            'auto_sync' => false,
+            'userId' => $otherStaff->id,
+        ])->assertStatus(403);
+        $this->assertTrue($project->fresh()->auto_sync);
+
+        // 4. otherStaff CAN still edit other project fields as long as auto_sync remains true, preserving original owner
+        $this->putJson("/api/projects/{$project->id}", [
+            'company' => 'vitagroen.nl',
+            'name' => 'Vita Groen B.V.',
+            'email' => 'klant@vitagroen.nl',
+            'subscription' => 'AI Enterprise',
+            'auto_sync' => true,
+            'userId' => $otherStaff->id,
+        ])->assertOk();
+        $this->assertEquals($staffOwner->id, $project->fresh()->auto_sync_enabled_by);
+
+        // 5. staffOwner CAN turn auto_sync OFF
+        $this->patchJson("/api/projects/{$project->id}/auto-sync", [
+            'auto_sync' => false,
+            'userId' => $staffOwner->id,
+        ])->assertOk();
+        $this->assertFalse($project->fresh()->auto_sync);
+        $this->assertNull($project->fresh()->auto_sync_enabled_by);
+
+        // 6. Re-enable as staffOwner -> admin (Beheerder) CAN also turn auto_sync OFF
+        $this->patchJson("/api/projects/{$project->id}/auto-sync", [
+            'auto_sync' => true,
+            'userId' => $staffOwner->id,
+        ])->assertOk();
+        $this->assertTrue($project->fresh()->auto_sync);
+
+        $this->patchJson("/api/projects/{$project->id}/auto-sync", [
+            'auto_sync' => false,
+            'userId' => $admin->id,
+        ])->assertOk();
+        $this->assertFalse($project->fresh()->auto_sync);
+        $this->assertNull($project->fresh()->auto_sync_enabled_by);
     }
 
     public function test_weekly_auto_sync_command_only_scrapes_enabled_projects_once_per_week(): void

@@ -13,11 +13,16 @@ class DashboardController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $projects = Project::withCount('prompts')->orderBy('id', 'desc')->get()->map(function ($proj) {
-            $arr = $proj->toArray();
-            $arr['promptsCount'] = $proj->prompts_count ?? $proj->promptsCount ?? 0;
-            return array_merge($arr, $proj->getAutoSyncMeta());
-        });
+        $projects = Project::with('autoSyncEnabledByUser:id,name,email,role')
+            ->withCount('prompts')
+            ->orderBy('id', 'desc')
+            ->get()
+            ->map(function ($proj) use ($user) {
+                $arr = $proj->toArray();
+                unset($arr['auto_sync_enabled_by_user']);
+                $arr['promptsCount'] = $proj->prompts_count ?? $proj->promptsCount ?? 0;
+                return array_merge($arr, $proj->getAutoSyncMeta($user));
+            });
 
         return Inertia::render('Dashboard', [
             'auth' => [

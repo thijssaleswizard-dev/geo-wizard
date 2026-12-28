@@ -63,9 +63,9 @@ class ProjectController extends Controller
             'updated_at' => now(),
         ]);
 
-        $projects = $query->with(['prompts:id,project_id,results,status'])->get();
+        $projects = $query->with(['prompts:id,project_id,results,status', 'autoSyncEnabledByUser:id,name,email,role'])->get();
 
-        $projectsWithCounts = $projects->map(function ($proj) {
+        $projectsWithCounts = $projects->map(function ($proj) use ($dbUser, $role) {
             $kwCount = $proj->keywords_count;
             $prCount = Prompt::where('project_id', $proj->id)
                 ->where(function ($q) {
@@ -125,34 +125,45 @@ class ProjectController extends Controller
                 'setup_progress' => $progress,
                 'keywordsCount' => $kwCount,
                 'promptsCount' => $prCount,
-            ], $proj->getAutoSyncMeta());
+            ], $proj->getAutoSyncMeta($dbUser, $role));
         });
 
         return response()->json(['success' => true, 'clients' => $projectsWithCounts]);
     }
 
+    protected function resolveActingUser(Request $request): ?User
+    {
+        if ($request->user()) {
+            return $request->user();
+        }
+
+        $userId = $request->input('userId') ?? $request->query('userId');
+        if ($userId) {
+            return User::find((int) $userId);
+        }
+
+        return null;
+    }
+
+    protected function resolveActingRole(Request $request, ?User $actingUser = null): ?string
+    {
+        $user = $actingUser ?? $this->resolveActingUser($request);
+        $role = $user?->role ?: ($request->input('role') ?? $request->query('role'));
+
+        return $role ? strtolower(trim((string) $role)) : null;
+    }
+
     protected function isStaffOrAdmin(Request $request): bool
     {
-        $user = $request->user();
-        $role = $user?->role;
-        $userId = $user?->id ?? $request->input('userId') ?? $request->query('userId');
-
-        if ($userId && !$role) {
-            $dbUser = User::find($userId);
-            if ($dbUser) {
-                $role = $dbUser->role;
-            }
-        }
-        if (!$role) {
-            $role = $request->input('role') ?? $request->query('role');
-        }
+        $actingUser = $this->resolveActingUser($request);
+        $role = $this->resolveActingRole($request, $actingUser);
 
         // Default for project admin actions when called by staff dashboard
         if (!$role) {
             return true;
         }
 
-        return in_array(strtolower((string) $role), ['admin', 'medewerker'], true);
+        return in_array($role, ['admin', 'medewerker'], true);
     }
 
     public function store(Request $request): JsonResponse
@@ -232,12 +243,16 @@ class ProjectController extends Controller
         $expectedTotalPrompts = ($generateAiPrompts ? (count($rawKeywordsCheck) * 3) : 0) + $totalCustomPromptsCount;
         $willProcessPrompts = $expectedTotalPrompts > 0 || !empty($rawKeywordsCheck);
 
+        $actingUser = $this->resolveActingUser($request);
+        $actingRole = $this->resolveActingRole($request, $actingUser);
+
         $project = Project::create([
             'company' => $company,
             'name' => $name,
             'email' => $email,
             'subscription' => $subscription,
             'auto_sync' => $autoSync,
+            'auto_sync_enabled_by' => $autoSync ? $actingUser?->id : null,
             'prompts_count' => $expectedTotalPrompts,
             'visibility_index' => 0,
             'setup_status' => $expectedTotalPrompts > 0 ? 'processing' : 'completed',
@@ -352,7 +367,7 @@ class ProjectController extends Controller
                 'visibilityIndex' => $project->visibility_index,
                 'setup_status' => $project->setup_status,
                 'setup_progress' => $project->setup_progress,
-            ], $project->getAutoSyncMeta()),
+            ], $project->getAutoSyncMeta($actingUser, $actingRole)),
         ], 201);
     }
 
@@ -544,9 +559,25 @@ class ProjectController extends Controller
             }
         }
 
+        $actingUser = $this->resolveActingUser($request);
+        $actingRole = $this->resolveActingRole($request, $actingUser);
+
         $oldEmail = $project->email;
         $newSubscription = $subscription ?: $project->subscription;
         $newAutoSync = $request->has('auto_sync') ? $request->boolean('auto_sync') : (bool) $project->auto_sync;
+
+        if ($project->auto_sync && !$newAutoSync && !$project->canUserDisableAutoSync($actingUser, $actingRole)) {
+            return response()->json([
+                'error' => $project->getAutoSyncDisableDeniedMessage(),
+            ], 403);
+        }
+
+        $nextEnabledBy = $project->auto_sync_enabled_by;
+        if (!$project->auto_sync && $newAutoSync) {
+            $nextEnabledBy = $actingUser?->id;
+        } elseif (!$newAutoSync) {
+            $nextEnabledBy = null;
+        }
 
         $project->update([
             'company' => $company,
@@ -554,6 +585,7 @@ class ProjectController extends Controller
             'email' => $email,
             'subscription' => $newSubscription,
             'auto_sync' => $newAutoSync,
+            'auto_sync_enabled_by' => $nextEnabledBy,
             'updated_at' => now(),
         ]);
 
@@ -644,6 +676,8 @@ class ProjectController extends Controller
             }
         }
 
+        $project->refresh();
+
         return response()->json([
             'success' => true,
             'invite_sent' => $inviteSent,
@@ -660,7 +694,7 @@ class ProjectController extends Controller
                 'promptsLimit' => Project::getPromptLimit($project->subscription),
                 'promptsCount' => $project->prompts_count,
                 'visibilityIndex' => $project->visibility_index,
-            ], $project->getAutoSyncMeta()),
+            ], $project->getAutoSyncMeta($actingUser, $actingRole)),
         ]);
     }
 
@@ -675,13 +709,28 @@ class ProjectController extends Controller
             return response()->json(['error' => 'Project niet gevonden.'], 404);
         }
 
+        $actingUser = $this->resolveActingUser($request);
+        $actingRole = $this->resolveActingRole($request, $actingUser);
         $enabled = $request->has('auto_sync') ? $request->boolean('auto_sync') : !$project->auto_sync;
+
+        if ($project->auto_sync && !$enabled && !$project->canUserDisableAutoSync($actingUser, $actingRole)) {
+            return response()->json([
+                'error' => $project->getAutoSyncDisableDeniedMessage(),
+            ], 403);
+        }
+
+        $nextEnabledBy = $enabled
+            ? ($project->auto_sync && $project->auto_sync_enabled_by ? $project->auto_sync_enabled_by : $actingUser?->id)
+            : null;
+
         $project->update([
             'auto_sync' => $enabled,
+            'auto_sync_enabled_by' => $nextEnabledBy,
         ]);
         $project->refresh();
 
-        GeoLog::info("🔁 [AUTO-SYNC] Wekelijkse auto-sync voor project #{$project->id} ({$project->company}) " . ($enabled ? 'INGESCHAKELD' : 'UITGESCHAKELD') . '.');
+        $actorLabel = $actingUser?->name ?: 'Systeem';
+        GeoLog::info("🔁 [AUTO-SYNC] Wekelijkse auto-sync voor project #{$project->id} ({$project->company}) " . ($enabled ? 'INGESCHAKELD' : 'UITGESCHAKELD') . " door {$actorLabel}.");
 
         return response()->json([
             'success' => true,
@@ -697,7 +746,7 @@ class ProjectController extends Controller
                 'promptsLimit' => Project::getPromptLimit($project->subscription),
                 'promptsCount' => $project->prompts_count,
                 'visibilityIndex' => $project->visibility_index,
-            ], $project->getAutoSyncMeta()),
+            ], $project->getAutoSyncMeta($actingUser, $actingRole)),
         ]);
     }
 

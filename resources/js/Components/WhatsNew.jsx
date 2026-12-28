@@ -2,6 +2,19 @@ import React from 'react';
 
 const RELEASES = [
   {
+    version: 'v2.9.3',
+    date: '28 december 2026',
+    nieuw: [
+      'Eigenaarsbeveiliging op Auto-sync: wanneer je wekelijkse Auto-sync voor een project aanzet, wordt vastgelegd wie deze heeft ingeschakeld en kan alleen die gebruiker óf een beheerder (admin) Auto-sync weer uitschakelen.'
+    ],
+    verbeterd: [
+      'Vergrendelde Auto-sync status in het projectenoverzicht en op "Project bewerken": collega\'s zien direct een slot-icoon, wie Auto-sync heeft aangezet en een duidelijke toelichting in de ?-tooltip, terwijl overige projectgegevens gewoon bewerkbaar blijven.'
+    ],
+    opgelost: [
+      'Auto-sync status en metadata blijven nu ook direct behouden na het verversen van de projectenlijst op de achtergrond.'
+    ]
+  },
+  {
     version: 'v2.9.2',
     date: '17 december 2026',
     nieuw: [

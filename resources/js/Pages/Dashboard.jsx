@@ -151,17 +151,8 @@ export default function Dashboard({ auth, projects: initialProjects, enabledEngi
       .then(data => {
         if (data.success && data.clients) {
           const mappedClients = data.clients.map(c => ({
-            id: c.id,
-            company: c.company,
-            name: c.name,
-            email: c.email,
-            subscription: c.subscription,
-            promptsLimit: c.promptsLimit,
-            promptsCount: c.promptsCount,
-            keywordsCount: c.keywordsCount,
-            visibilityIndex: c.visibility_index,
-            setup_status: c.setup_status,
-            setup_progress: c.setup_progress
+            ...c,
+            visibilityIndex: c.visibility_index ?? c.visibilityIndex
           }));
           setClients(mappedClients);
 
