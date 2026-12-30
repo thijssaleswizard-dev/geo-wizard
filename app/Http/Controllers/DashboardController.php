@@ -14,13 +14,15 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $projects = Project::with('autoSyncEnabledByUser:id,name,email,role')
-            ->withCount('prompts')
+            ->withCount(['prompts', 'keywords'])
             ->orderBy('id', 'desc')
             ->get()
             ->map(function ($proj) use ($user) {
                 $arr = $proj->toArray();
                 unset($arr['auto_sync_enabled_by_user']);
+                $arr['subscription'] = Project::normalizeSubscription($proj->subscription);
                 $arr['promptsCount'] = $proj->prompts_count ?? $proj->promptsCount ?? 0;
+                $arr['keywordsCount'] = $proj->keywords_count ?? $proj->keywordsCount ?? 0;
                 return array_merge($arr, $proj->getAutoSyncMeta($user));
             });
 

@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Plus, Search, X, Loader2, Trash2, Edit2, Activity, Terminal,
-  Sparkles, Users, Mail, Lock, Send, Check, ArrowLeft, ArrowRight, RefreshCw, ChevronDown, HelpCircle, ExternalLink
+  Sparkles, Users, Mail, Lock, Send, Check, ArrowLeft, ArrowRight, RefreshCw, ChevronDown, HelpCircle, ExternalLink,
+  Download, FileText, FileSpreadsheet
 } from 'lucide-react';
 
 const InfoTooltip = ({ title, text, extra = null, size = 13 }) => {
@@ -96,6 +97,13 @@ const InfoTooltip = ({ title, text, extra = null, size = 13 }) => {
 };
 
 const MONTHS_NL_SHORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+
+const normalizePlanLabel = (sub) => {
+  const s = String(sub || 'AI Pro').toLowerCase();
+  if (s.includes('starter') || s.includes('lite')) return 'AI Starter';
+  if (s.includes('enterprise') || s.includes('top')) return 'AI Enterprise';
+  return 'AI Pro';
+};
 
 const formatDutchDateTime = (iso) => {
   if (!iso) return null;
@@ -198,6 +206,8 @@ const FaviconImage = ({ domain, fallbackLabel, fallbackBg, fallbackColor, size =
 
 export default function ClientAdmin({ currentUser, clients, onSelectClient, onUpdateClientPlan, onAddClient, onDeleteClient, onUpdateClient, onNavigateTab }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [planFilter, setPlanFilter] = useState('all');
+  const [exportingFormat, setExportingFormat] = useState(null); // 'excel' | 'pdf' | null
   const [noticeBanner, setNoticeBanner] = useState(null);
 
   // Add Client Modal state
@@ -401,7 +411,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     setEditEmail(client.email || '');
     setEditPassword('');
     setEditPasswordMode('keep');
-    const normalizedSub = client.subscription === 'AI Lite' ? 'AI Starter' : (client.subscription || 'AI Pro');
+    const normalizedSub = normalizePlanLabel(client.subscription);
     setEditSubscription(normalizedSub);
     setEditAutoSync(Boolean(client.auto_sync));
     setError('');
@@ -578,11 +588,98 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
     }
   };
 
-  const filteredClients = clients.filter(c => {
-    const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.company.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSearch;
-  });
+  const projectStats = useMemo(() => {
+    let starter = 0;
+    let pro = 0;
+    let enterprise = 0;
+    let totalPrompts = 0;
+    let autoSyncCount = 0;
+
+    clients.forEach((c) => {
+      const plan = normalizePlanLabel(c.subscription);
+      if (plan === 'AI Starter') starter += 1;
+      else if (plan === 'AI Enterprise') enterprise += 1;
+      else pro += 1;
+
+      totalPrompts += Number(c.promptsCount ?? c.prompts_count ?? 0);
+      if (c.auto_sync) autoSyncCount += 1;
+    });
+
+    const total = clients.length;
+    const pct = (n) => (total > 0 ? Math.round((n / total) * 100) : 0);
+
+    return {
+      total,
+      starter,
+      pro,
+      enterprise,
+      starterPct: pct(starter),
+      proPct: pct(pro),
+      enterprisePct: pct(enterprise),
+      totalPrompts,
+      autoSyncCount,
+    };
+  }, [clients]);
+
+  const filteredClients = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return clients.filter((c) => {
+      if (planFilter !== 'all' && normalizePlanLabel(c.subscription) !== planFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (c.name || '').toLowerCase().includes(q)
+        || (c.company || '').toLowerCase().includes(q)
+        || (c.email || '').toLowerCase().includes(q);
+    });
+  }, [clients, planFilter, searchQuery]);
+
+  const handleExportOverview = async (format) => {
+    if (exportingFormat) return;
+    setExportingFormat(format);
+    try {
+      const params = new URLSearchParams();
+      if (currentUser?.id) params.set('userId', String(currentUser.id));
+      if (currentUser?.email) params.set('userEmail', String(currentUser.email));
+      if (currentUser?.role) params.set('role', String(currentUser.role));
+      if (searchQuery.trim()) params.set('search', searchQuery.trim());
+      if (planFilter !== 'all') params.set('plan', planFilter);
+
+      const endpoint = format === 'excel' ? '/api/projects/export/excel' : '/api/projects/export/pdf';
+      const res = await fetch(`${endpoint}?${params.toString()}`);
+      if (!res.ok) {
+        let errMsg = `Kon ${format === 'excel' ? 'Excel' : 'PDF'}-export niet genereren.`;
+        try {
+          const errJson = await res.json();
+          if (errJson?.error) errMsg = errJson.error;
+        } catch (_) {
+          // ignore non-json error response
+        }
+        throw new Error(errMsg);
+      }
+
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const ext = format === 'excel' ? 'xlsx' : 'pdf';
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      link.href = blobUrl;
+      link.setAttribute('download', `SalesWizard-GEO-Projecten-Overzicht-${dateStamp}.${ext}`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.error(`Fout bij ${format}-export:`, err);
+      setNoticeBanner({
+        type: 'warning',
+        text: err.message || 'Exporteren van projectenoverzicht mislukt.'
+      });
+      setTimeout(() => setNoticeBanner(null), 5000);
+    } finally {
+      setExportingFormat(null);
+    }
+  };
 
   const handleAddClientSubmit = async (e) => {
     e.preventDefault();
@@ -1379,33 +1476,289 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
           </div>
         )}
 
-        {/* Search Box */}
-        <div style={{ position: 'relative', width: '100%' }}>
-          <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#8C8A99' }} />
-          <input
-            type="text"
-            placeholder="Filter projecten op domein..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '10px 16px 10px 40px',
-              borderRadius: '10px',
-              border: '1px solid #DAD8E5',
-              fontSize: '13.5px',
-              backgroundColor: '#FFFFFF',
-              color: '#1C1B22',
-              outline: 'none',
-              transition: 'border-color 0.15s ease'
-            }}
-            onFocus={(e) => { e.currentTarget.style.borderColor = '#440099'; }}
-            onBlur={(e) => { e.currentTarget.style.borderColor = '#DAD8E5'; }}
-          />
+        {/* Project & Pakket Counts KPI Strip */}
+        <div
+          data-tour="projects-kpi-counts"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 185px), 1fr))',
+            gap: '12px'
+          }}
+        >
+          {[
+            {
+              key: 'all',
+              label: 'Totaal projecten',
+              count: projectStats.total,
+              sub: `${projectStats.totalPrompts} ${projectStats.totalPrompts === 1 ? 'prompt' : 'prompts'} · ${projectStats.autoSyncCount} auto-sync`,
+              accentColor: '#440099'
+            },
+            {
+              key: 'AI Starter',
+              label: 'AI Starter',
+              count: projectStats.starter,
+              sub: `15 prompts · ${projectStats.starterPct}% van totaal`,
+              accentColor: '#0B5E43'
+            },
+            {
+              key: 'AI Pro',
+              label: 'AI Pro',
+              count: projectStats.pro,
+              sub: `30 prompts · ${projectStats.proPct}% van totaal`,
+              accentColor: '#440099'
+            },
+            {
+              key: 'AI Enterprise',
+              label: 'AI Enterprise',
+              count: projectStats.enterprise,
+              sub: `60 prompts · ${projectStats.enterprisePct}% van totaal`,
+              accentColor: '#3E008D'
+            }
+          ].map((item) => {
+            const isActive = planFilter === item.key;
+            const isFilteringSpecific = planFilter !== 'all' && isActive;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setPlanFilter((prev) => (item.key === 'all' ? 'all' : (prev === item.key ? 'all' : item.key)))}
+                title={item.key === 'all'
+                  ? 'Toon alle projecten'
+                  : (isActive ? `Klik om filter op ${item.label} te wissen` : `Filter projecten op ${item.label}`)}
+                style={{
+                  backgroundColor: isFilteringSpecific ? '#FAF9FE' : '#FFFFFF',
+                  border: isActive ? '1.5px solid #440099' : '1px solid #E6E5EE',
+                  borderRadius: '12px',
+                  padding: '15px 17px',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  transition: 'border-color 0.15s ease, background-color 0.15s ease'
+                }}
+                onMouseEnter={(e) => {
+                  if (!isActive) e.currentTarget.style.borderColor = '#C9C2F5';
+                }}
+                onMouseLeave={(e) => {
+                  if (!isActive) e.currentTarget.style.borderColor = '#E6E5EE';
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', width: '100%' }}>
+                  <span style={{ fontSize: '12.5px', fontWeight: 500, color: isActive ? '#440099' : '#5E5C6E' }}>
+                    {item.label}
+                  </span>
+                  {isFilteringSpecific && (
+                    <span style={{
+                      fontSize: '10.5px',
+                      fontWeight: 600,
+                      padding: '1px 7px',
+                      borderRadius: '999px',
+                      backgroundColor: '#F4F1FD',
+                      color: '#440099',
+                      border: '1px solid #DCD7FA'
+                    }}>
+                      Filter
+                    </span>
+                  )}
+                </div>
+                <div style={{
+                  fontSize: '26px',
+                  fontWeight: 600,
+                  color: item.key === 'all' ? item.accentColor : '#1C1B22',
+                  marginTop: '6px',
+                  lineHeight: 1.15,
+                  letterSpacing: '-0.02em',
+                  fontVariantNumeric: 'tabular-nums'
+                }}>
+                  {item.count}
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#6B6979', marginTop: '4px' }}>
+                  {item.sub}
+                </div>
+              </button>
+            );
+          })}
         </div>
+
+        {/* Search & Export Toolbar */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', flex: '1 1 260px', minWidth: 0 }}>
+            <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#8C8A99' }} />
+            <input
+              type="text"
+              placeholder="Filter projecten op domein, contactpersoon of e-mail..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{
+                width: '100%',
+                padding: searchQuery ? '10px 36px 10px 40px' : '10px 16px 10px 40px',
+                borderRadius: '10px',
+                border: '1px solid #DAD8E5',
+                fontSize: '13.5px',
+                backgroundColor: '#FFFFFF',
+                color: '#1C1B22',
+                outline: 'none',
+                transition: 'border-color 0.15s ease'
+              }}
+              onFocus={(e) => { e.currentTarget.style.borderColor = '#440099'; }}
+              onBlur={(e) => { e.currentTarget.style.borderColor = '#DAD8E5'; }}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                title="Zoekopdracht wissen"
+                style={{
+                  position: 'absolute',
+                  right: '10px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  color: '#8C8A99',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '2px'
+                }}
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => handleExportOverview('excel')}
+              disabled={Boolean(exportingFormat) || filteredClients.length === 0}
+              title="Download projectenoverzicht als Excel-bestand (.xlsx)"
+              style={{
+                backgroundColor: '#FFFFFF',
+                color: '#2B2A33',
+                border: '1px solid #DAD8E5',
+                borderRadius: '10px',
+                padding: '9.5px 14px',
+                fontSize: '13px',
+                fontWeight: 500,
+                cursor: (exportingFormat || filteredClients.length === 0) ? 'not-allowed' : 'pointer',
+                opacity: filteredClients.length === 0 ? 0.55 : 1,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+              onMouseEnter={(e) => {
+                if (!exportingFormat && filteredClients.length > 0) {
+                  e.currentTarget.style.backgroundColor = '#EAF6F0';
+                  e.currentTarget.style.borderColor = '#BFE3D0';
+                }
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = '#FFFFFF';
+                e.currentTarget.style.borderColor = '#DAD8E5';
+              }}
+            >
+              {exportingFormat === 'excel' ? (
+                <Loader2 size={15} className="spin" style={{ color: '#12805C' }} />
+              ) : (
+                <FileSpreadsheet size={15} style={{ color: '#12805C' }} />
+              )}
+              <span>Excel</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleExportOverview('pdf')}
+              disabled={Boolean(exportingFormat) || filteredClients.length === 0}
+              title="Download projectenoverzicht als PDF-rapport"
+              style={{
+                backgroundColor: '#FFFFFF',
+                color: '#2B2A33',
+                border: '1px solid #DAD8E5',
+                borderRadius: '10px',
+                padding: '9.5px 14px',
+                fontSize: '13px',
+                fontWeight: 500,
+                cursor: (exportingFormat || filteredClients.length === 0) ? 'not-allowed' : 'pointer',
+                opacity: filteredClients.length === 0 ? 0.55 : 1,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+              onMouseEnter={(e) => {
+                if (!exportingFormat && filteredClients.length > 0) {
+                  e.currentTarget.style.backgroundColor = '#F4F1FD';
+                  e.currentTarget.style.borderColor = '#C9C2F5';
+                }
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = '#FFFFFF';
+                e.currentTarget.style.borderColor = '#DAD8E5';
+              }}
+            >
+              {exportingFormat === 'pdf' ? (
+                <Loader2 size={15} className="spin" style={{ color: '#440099' }} />
+              ) : (
+                <FileText size={15} style={{ color: '#440099' }} />
+              )}
+              <span>PDF</span>
+            </button>
+          </div>
+        </div>
+
+        {(planFilter !== 'all' || searchQuery.trim() !== '') && (
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px',
+            fontSize: '12.5px',
+            color: '#5E5C6E',
+            padding: '0 2px',
+            marginTop: '-10px'
+          }}>
+            <span>
+              <strong style={{ color: '#1C1B22', fontWeight: 600 }}>{filteredClients.length}</strong> van {projectStats.total} {projectStats.total === 1 ? 'project' : 'projecten'} getoond
+              {planFilter !== 'all' ? ` · Pakket: ${planFilter}` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => { setPlanFilter('all'); setSearchQuery(''); }}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#440099',
+                fontSize: '12.5px',
+                fontWeight: 500,
+                cursor: 'pointer',
+                padding: 0
+              }}
+            >
+              Filters wissen
+            </button>
+          </div>
+        )}
 
         {/* Project Cards List */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {filteredClients.map((client) => {
+          {filteredClients.length === 0 ? (
+            <div style={{
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #E6E5EE',
+              borderRadius: '12px',
+              padding: '36px 24px',
+              textAlign: 'center',
+              color: '#5E5C6E',
+              fontSize: '13.5px'
+            }}>
+              {clients.length === 0
+                ? 'Er zijn nog geen projecten aangemaakt.'
+                : 'Geen projecten gevonden die voldoen aan de huidige zoekopdracht of pakketfilter.'}
+            </div>
+          ) : filteredClients.map((client) => {
             const domain = client.company.toLowerCase().includes('.')
               ? client.company.toLowerCase()
               : `${client.company.toLowerCase()}.nl`;
@@ -1573,7 +1926,7 @@ export default function ClientAdmin({ currentUser, clients, onSelectClient, onUp
                       color: '#5E5C6E',
                       border: '1px solid #E6E5EE'
                     }}>
-                      {client.subscription === 'AI Lite' ? 'AI Starter' : (client.subscription || 'AI Pro')}
+                      {normalizePlanLabel(client.subscription)}
                     </span>
                     <span style={{ fontSize: '13px', fontWeight: 500, color: '#2B2A33', fontVariantNumeric: 'tabular-nums' }}>
                       {(() => {

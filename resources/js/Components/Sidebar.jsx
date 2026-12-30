@@ -72,13 +72,13 @@ export default function Sidebar({
   const generalItems = isStaff
     ? [
       { id: 'llm_costs', label: 'DataForSEO kosten', icon: Coins },
-      { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.9.3' }
+      { id: 'whats_new', label: "What's new", icon: NewReleases, badge: 'v2.9.4' }
     ]
     : [];
 
   const adminItems = isStaff
     ? [
-      { id: 'client_admin', label: 'Projecten', icon: Globe },
+      { id: 'client_admin', label: 'Projecten', icon: Globe, badge: clients.length > 0 ? String(clients.length) : null },
       { id: 'users', label: 'Gebruikers en toegang', icon: Users }
     ]
     : [

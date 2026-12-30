@@ -13,6 +13,8 @@ use App\Models\User;
 use App\Notifications\UserInvitationNotification;
 use App\Services\AiEngineService;
 use App\Services\GeoLog;
+use App\Services\ProjectOverviewExportService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -116,7 +118,7 @@ class ProjectController extends Controller
                 'company' => $proj->company,
                 'name' => $proj->name,
                 'email' => $proj->email,
-                'subscription' => $proj->subscription,
+                'subscription' => Project::normalizeSubscription($proj->subscription),
                 'promptsLimit' => Project::getPromptLimit($proj->subscription),
                 'visibility_index' => $liveVisibility,
                 'setup_status' => $status,
@@ -126,7 +128,11 @@ class ProjectController extends Controller
             ], $proj->getAutoSyncMeta($dbUser, $role));
         });
 
-        return response()->json(['success' => true, 'clients' => $projectsWithCounts]);
+        return response()->json([
+            'success' => true,
+            'clients' => $projectsWithCounts,
+            'counts' => ProjectOverviewExportService::calculateCounts($projectsWithCounts),
+        ]);
     }
 
     protected function resolveActingUser(Request $request): ?User
@@ -831,5 +837,63 @@ class ProjectController extends Controller
             'costSummary' => $costData['summary'] ?? null,
             'costByEngine' => $costData['byEngine'] ?? [],
         ]);
+    }
+
+    public function exportExcel(Request $request)
+    {
+        if (!$this->isStaffOrAdmin($request)) {
+            return response()->json(['error' => 'Alleen admins en Saleswizard medewerkers kunnen het projectenoverzicht exporteren.'], 403);
+        }
+
+        $actingUser = $this->resolveActingUser($request);
+        $actingRole = $this->resolveActingRole($request, $actingUser);
+        $dataset = ProjectOverviewExportService::buildDataset(
+            $actingUser,
+            $actingRole,
+            $request->query('search'),
+            $request->query('plan')
+        );
+
+        $binary = ProjectOverviewExportService::generateXlsxBinary($dataset);
+        $filename = 'SalesWizard-GEO-Projecten-Overzicht-' . date('Y-m-d') . '.xlsx';
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Length' => (string) strlen($binary),
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+        ]);
+    }
+
+    public function exportPdf(Request $request)
+    {
+        if (!$this->isStaffOrAdmin($request)) {
+            return response()->json(['error' => 'Alleen admins en Saleswizard medewerkers kunnen het projectenoverzicht exporteren.'], 403);
+        }
+
+        $actingUser = $this->resolveActingUser($request);
+        $actingRole = $this->resolveActingRole($request, $actingUser);
+        $dataset = ProjectOverviewExportService::buildDataset(
+            $actingUser,
+            $actingRole,
+            $request->query('search'),
+            $request->query('plan')
+        );
+
+        $html = view('reports.projects-pdf', ['dataset' => $dataset])->render();
+
+        $pdf = Pdf::loadHTML($html)
+            ->setPaper('a4', 'landscape')
+            ->setOption('defaultFont', 'DejaVu Sans')
+            ->setOption('isHtml5ParserEnabled', true)
+            ->setOption('isRemoteEnabled', true);
+
+        $filename = 'SalesWizard-GEO-Projecten-Overzicht-' . date('Y-m-d') . '.pdf';
+
+        if ($request->boolean('preview', false)) {
+            return $pdf->stream($filename);
+        }
+
+        return $pdf->download($filename);
     }
 }

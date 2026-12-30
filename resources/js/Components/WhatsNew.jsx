@@ -2,6 +2,18 @@ import React from 'react';
 
 const RELEASES = [
   {
+    version: 'v2.9.4',
+    date: '30 december 2026',
+    nieuw: [
+      'Project- en pakkettellingen boven het projectenoverzicht: zie in één oogopslag het totaal aantal projecten én het aantal projecten met AI Starter, AI Pro en AI Enterprise (inclusief klikbare pakketfilter en teller in het zijmenu).',
+      'Excel- (.xlsx) en PDF-export van het projectenoverzicht: download met één klik een compleet Excel-werkboek (inclusief pakketverdeling-tabblad) of een PDF-rapport in SalesWizard-huisstijl.'
+    ],
+    verbeterd: [
+      'Zoekbalk in het projectenoverzicht filtert nu ook op contactpersoon en e-mailadres, en zowel de Excel- als PDF-export nemen actieve zoek- en pakketfilters netjes over.'
+    ],
+    opgelost: []
+  },
+  {
     version: 'v2.9.3',
     date: '28 december 2026',
     nieuw: [

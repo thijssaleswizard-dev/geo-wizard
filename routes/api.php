@@ -29,6 +29,8 @@ Route::delete('/users/{id}', [UserController::class, 'destroy']);
 
 // Projects Routes
 Route::get('/projects', [ProjectController::class, 'index']);
+Route::get('/projects/export/excel', [ProjectController::class, 'exportExcel']);
+Route::get('/projects/export/pdf', [ProjectController::class, 'exportPdf']);
 Route::post('/projects', [ProjectController::class, 'store']);
 Route::put('/projects/{id}', [ProjectController::class, 'update']);
 Route::patch('/projects/{id}/auto-sync', [ProjectController::class, 'toggleAutoSync']);

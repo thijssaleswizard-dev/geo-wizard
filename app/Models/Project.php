@@ -83,17 +83,27 @@ class Project extends Model
         return strtolower(str_replace(['.nl', '.com', '.org', '.be', ' '], '', $this->company));
     }
 
-    public static function getPromptLimit(?string $subscription, int $addonPrompts = 0): int
+    public static function normalizeSubscription(?string $subscription): string
     {
         $sub = strtolower(trim($subscription ?? 'ai pro'));
-        $base = 30;
         if (str_contains($sub, 'starter') || str_contains($sub, 'lite')) {
-            $base = 15;
-        } elseif (str_contains($sub, 'enterprise') || str_contains($sub, 'top')) {
-            $base = 60;
-        } elseif (str_contains($sub, 'pro')) {
-            $base = 30;
+            return 'AI Starter';
         }
+        if (str_contains($sub, 'enterprise') || str_contains($sub, 'top')) {
+            return 'AI Enterprise';
+        }
+
+        return 'AI Pro';
+    }
+
+    public static function getPromptLimit(?string $subscription, int $addonPrompts = 0): int
+    {
+        $normalized = self::normalizeSubscription($subscription);
+        $base = match ($normalized) {
+            'AI Starter' => 15,
+            'AI Enterprise' => 60,
+            default => 30,
+        };
 
         return $base + max(0, $addonPrompts);
     }

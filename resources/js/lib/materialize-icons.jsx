@@ -86,6 +86,7 @@ export const Edit2 = createMaterialIcon('edit');
 export const ExternalLink = createMaterialIcon('open_in_new');
 export const Eye = createMaterialIcon('visibility');
 export const EyeOff = createMaterialIcon('visibility_off');
+export const FileSpreadsheet = createMaterialIcon('table_view');
 export const FileText = createMaterialIcon('description');
 export const Filter = createMaterialIcon('filter_list');
 export const Globe = createMaterialIcon('language');
